@@ -89,8 +89,9 @@ export function nexusKeyCommand(home: string = os.homedir()): string | undefined
   if (exporter) {
     return `!${shellQuote(process.execPath)} ${shellQuote(exporter)} --home ${shellQuote(home)} key export --stored-only`;
   }
-  // Older Nexus installs have no lean exporter; the launcher still works, just slower.
-  return `!${shellQuote(launcher)} key export --stored-only`;
+  // Older Nexus installs have no lean exporter; skip the CLI's network update
+  // check so the launcher stays closer to Pi's 10-second command timeout.
+  return `!NEXUS_NO_UPDATE_CHECK=1 ${shellQuote(launcher)} key export --stored-only`;
 }
 
 /**

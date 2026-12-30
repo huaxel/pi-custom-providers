@@ -1,6 +1,7 @@
 // Metadata checks for the Fireworks (Nexus) provider extension.
 // Run from the repo root: npm test
 import assert from "node:assert/strict";
+import { execSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import { join } from "node:path";
@@ -24,8 +25,8 @@ try {
   assert.equal(fireworks.nexusKeyExporter(tmp), undefined, "no lean exporter yet");
   assert.equal(
     fireworks.nexusKeyCommand(tmp),
-    `!${launcher} key export --stored-only`,
-    "older installs fall back to the launcher's stored-only export",
+    `!NEXUS_NO_UPDATE_CHECK=1 ${launcher} key export --stored-only`,
+    "older installs fall back to the launcher's stored-only export without its update check",
   );
 
   // Lean exporter: Pi's 10s shell-command budget is too tight for the full CLI.
@@ -38,6 +39,31 @@ try {
     fireworks.nexusKeyCommand(tmp),
     `!${process.execPath} ${exporter} --home ${tmp} key export --stored-only`,
     "prefers the lean exporter with Pi's Node and an explicit home",
+  );
+
+  // Pi runs the command through /bin/sh. Prove the generated command works
+  // there and keeps a home path with spaces as one argument.
+  const spacedHome = join(tmp, "home with space");
+  const spacedBin = join(spacedHome, ".local", "bin");
+  const spacedExporterDir = join(spacedHome, ".nexus", "cli", "packages", "setup-cli", "bin");
+  fs.mkdirSync(spacedBin, { recursive: true });
+  fs.mkdirSync(spacedExporterDir, { recursive: true });
+  fs.writeFileSync(join(spacedBin, "nexus"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  fs.writeFileSync(
+    join(spacedExporterDir, "nexus-key-export.mjs"),
+    `const args = process.argv.slice(2);
+if (args.length !== 5 || args[0] !== "--home" || args[2] !== "key" || args[3] !== "export" || args[4] !== "--stored-only") {
+  console.error("unexpected argv: " + JSON.stringify(args));
+  process.exit(1);
+}
+process.stdout.write("fw_fixture " + args[1]);
+`,
+  );
+  const spacedCommand = fireworks.nexusKeyCommand(spacedHome);
+  assert.equal(
+    execSync(spacedCommand.slice(1), { encoding: "utf-8", timeout: 10_000, stdio: ["ignore", "pipe", "pipe"] }),
+    `fw_fixture ${spacedHome}`,
+    "passes the home as one shell argument like Nexus's own harness helpers",
   );
 
   // --- expiry state -------------------------------------------------------
