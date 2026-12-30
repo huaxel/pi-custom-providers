@@ -6,7 +6,8 @@ import * as os from "node:os";
 import { dirname, join } from "node:path";
 
 
-const tarka = await import(new URL("../lib/tarka.ts", import.meta.url));
+const tarkaLib = await import(new URL("../lib/tarka.ts", import.meta.url));
+const tarka = { ...tarkaLib, default: (await import(new URL("../providers/tarka.ts", import.meta.url))).default };
 
 let registered;
 tarka.default({

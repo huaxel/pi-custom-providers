@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 
 
-const routerplus = await import(new URL("../lib/routerplus.ts", import.meta.url));
+const routerplusLib = await import(new URL("../lib/routerplus.ts", import.meta.url));
+const routerplus = { ...routerplusLib, ...(await import(new URL("../providers/routerplus.ts", import.meta.url))) };
 
 // --- static registration / parsing -----------------------------------------
 let registered;
@@ -11,6 +12,7 @@ routerplus.default({
   registerProvider(id, config) {
     registered = { id, config };
   },
+  registerCommand() {}, on() {},
 });
 
 assert.equal(registered.id, "routerplus");
@@ -121,7 +123,7 @@ routerplus.createRouterPlusExtension({
   fetch: fakeFetch,
   env: {},
   now: () => now,
-})({ registerProvider(id, config) { testRegistered = config; } });
+})({ registerProvider(id, config) { testRegistered = config; }, registerCommand() {}, on() {} });
 
 function context(overrides = {}) {
   const publications = [];
@@ -206,7 +208,7 @@ const failing = routerplus.createRouterPlusExtension({
   now: () => now,
 });
 let failRegistered;
-failing({ registerProvider(id, config) { failRegistered = config; } });
+failing({ registerProvider(id, config) { failRegistered = config; }, registerCommand() {}, on() {} });
 ctx = context({ allowNetwork: true, credential: { type: "api_key", key: "test-key" } });
 models = await failRegistered.refreshModels(ctx);
 assert.equal(calls.length, 2);

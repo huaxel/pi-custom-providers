@@ -1,16 +1,12 @@
 {
   "name": "@juanbenjumea/pi-custom-providers",
   "version": "0.1.0",
-  "description": "Custom model providers for Pi: Fireworks (Nexus), Tarka, RouterPlus, OpenDesign, and Directionally Local (dl), with OpenDesign and RouterPlus usage bars.",
+  "description": "ProviderSpec catalog for Pi: Fireworks (Nexus), Tarka, RouterPlus, OpenDesign, and dl, registered by one runtime with usage adapters from @juanbenjumea/pi-provider-usage-fetcher.",
   "type": "module",
   "license": "MIT",
   "author": "Juan Benjumea",
   "keywords": [
-    "pi-package",
-    "pi-extension",
-    "provider",
     "fireworks",
-    "nexus",
     "tarka",
     "routerplus",
     "opendesign",
@@ -42,6 +38,7 @@
   "files": [
     "index.ts",
     "lib/",
+    "providers/",
     "README.md",
     "LICENSE"
   ],
@@ -52,5 +49,8 @@
   "bugs": {
     "url": "https://github.com/huaxel/pi-custom-providers/issues"
   },
-  "homepage": "https://github.com/huaxel/pi-custom-providers#readme"
+  "homepage": "https://github.com/huaxel/pi-custom-providers#readme",
+  "dependencies": {
+    "@juanbenjumea/pi-provider-usage-fetcher": "^0.9.0"
+  }
 }

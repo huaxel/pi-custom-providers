@@ -7,7 +7,8 @@ import * as os from "node:os";
 import { join } from "node:path";
 
 
-const fireworks = await import(new URL("../lib/fireworks.ts", import.meta.url));
+const fireworksLib = await import(new URL("../lib/fireworks.ts", import.meta.url));
+const fireworks = { ...fireworksLib, default: (await import(new URL("../providers/fireworks.ts", import.meta.url))).default };
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;

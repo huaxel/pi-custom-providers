@@ -1,6 +1,6 @@
 # @juanbenjumea/pi-custom-providers
 
-Custom model providers for [Pi](https://pi.dev): Fireworks (Nexus), Tarka, RouterPlus, OpenDesign, and Directionally Local (`dl`), plus OpenDesign and RouterPlus usage bars for the dynamic footer.
+Custom model providers for [Pi](https://pi.dev): Fireworks (Nexus), Tarka, RouterPlus, OpenDesign, Directionally Local (`dl`), plus built-in gateway relays (LiteLLM, CLIProxyAPI, any OpenAI-compatible endpoint), Command Code, Openference, Synthetic, Umans, Cline, and ClinePass. Each provider is one `ProviderSpec` registered by a shared runtime, with usage adapters from `@juanbenjumea/pi-provider-usage-fetcher` and a `/provider-doctor` probe command.
 
 ## Install
 
@@ -70,7 +70,30 @@ Commands: `/dl-relogin` reloads the key after `dl login`; `/dl-usage` shows the 
 
 ## Usage bars
 
-The OpenDesign and RouterPlus usage bars register their fetchers in the copy of `@juanbenjumea/pi-provider-usage-fetcher` that `@juanbenjumea/pi-dynamic-footer` loads, when that package is installed. Without the footer they only provide the slash commands above.
+Usage adapters are not implemented in this package. Each provider spec names its adapter in `@juanbenjumea/pi-provider-usage-fetcher`'s `PROVIDER_FETCHERS` registry (and any aliases in `PROVIDER_MAP`), which is the same registry `@juanbenjumea/pi-dynamic-footer` reads. RouterPlus and OpenDesign already ship there, so the footer gets their bars without runtime patching; `/routerplus-usage` and `/opendesign-usage` are generated from the same specs.
+
+## Adding a provider
+
+Providers are declared as `ProviderSpec`s in `providers/` and registered by one runtime (`lib/registry/`). A spec states the endpoint, credential source, catalog/compat, and optional discovery hook, commands, usage adapter, and response hooks. Registration handles `pi.registerProvider`, hooks, slash commands, credential escaping, and the usage registry wiring.
+
+```ts
+// providers/example.ts
+export function createExampleSpec(): ProviderSpec {
+  return defineProvider({
+    id: "example",
+    name: "Example",
+    baseUrl: "https://api.example/v1",
+    api: "openai-completions",
+    credential: { kind: "env", variable: "EXAMPLE_API_KEY" },
+    compat: { supportsDeveloperRole: false, maxTokensField: "max_tokens" },
+    models: [/* fallback catalog */],
+    refreshModels: async (context) => {/* discovery */},
+    usage: { provider: "example", aliases: ["example-ai"] },
+  });
+}
+```
+
+Add the spec to `providerSpecs()` in `providers/index.ts`. No extension plumbing is needed.
 
 ## Development
 

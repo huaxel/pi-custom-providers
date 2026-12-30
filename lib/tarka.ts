@@ -19,7 +19,6 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
   type Api,
   openAICompletionsApi,
@@ -216,14 +215,4 @@ export function streamTarka(
     return normalizeTarkaPayload(next as { messages?: unknown[] }) as typeof next;
   };
   return openAICompletionsApi().streamSimple(model, context, opts);
-}
-
-export default function tarkaProvider(pi: ExtensionAPI): void {
-  pi.registerProvider(TARKA_PROVIDER, {
-    name: "Tarka",
-    baseUrl: TARKA_BASE_URL,
-    api: "openai-completions",
-    models: TARKA_MODELS,
-    streamSimple: streamTarka,
-  });
 }

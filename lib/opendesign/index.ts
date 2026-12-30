@@ -1,52 +1,15 @@
 /**
- * OpenDesign Router provider for Pi.
+ * OpenDesign Router provider module.
  *
- * Registers https://amr-link.open-design.ai/v1 as an OpenAI-compatible provider.
- * Startup registers the last-good snapshot or the generated catalog in models.ts
- * immediately, without waiting on the network. Pi's background refresh (the
- * refreshModels hook) then discovers GET /v1/models, so limits match what the
- * API enforces (the marketing pages advertise up to 393K output where the API
- * caps at 128K).
- *
- * Auth is `$OPENDESIGN_API_KEY`, which gives `/login opendesign` an API-key
- * flow; a stored key also powers startup discovery and outranks the variable.
- *
- * Environment:
- *   OPENDESIGN_API_KEY     API key for inference and discovery
- *   OPENDESIGN_MODEL       pin one model id instead of registering the catalog
- *   OPENDESIGN_BASE_URL    override the router base URL
- *   OPENDESIGN_MODELS_CACHE  override the catalog snapshot path
- *   OPENDESIGN_CATALOG_TIMEOUT_MS  discovery timeout, 500-30000 (default 5000)
- *   OPENDESIGN_DISABLE     set to 1 to skip registration entirely
- *   OPENDESIGN_VISION_MODELS  ids to treat as image-capable (see applyVisionOverride)
+ * The provider itself is declared as a ProviderSpec in `providers/opendesign.ts`;
+ * this entry keeps the module's public surface for callers and tests.
  */
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import type { RefreshModelsContext } from "@earendil-works/pi-ai";
-
-import { createKeyLogin, getApiKey, refreshKey } from "./auth.ts";
-import {
-  catalogCachePath,
-  fetchLiveCatalog,
-  loadCachedCatalog,
-  loadCatalog,
-  mergeCatalog,
-  resolveApiKey,
-  resolveBaseUrl,
-  resolveCatalogTimeoutMs,
-  applyVisionOverride,
-  parseVisionOverrides,
-  selectModels,
-  unknownVisionIds,
-  writeCachedCatalog,
-} from "./catalog.ts";
-import {
-  OPENDESIGN_API_KEY_ENV,
-  OPENDESIGN_MODEL_ENV,
-  OPENDESIGN_VISION_MODELS_ENV,
-  OPENDESIGN_PROVIDER,
-  ROUTER_MODELS,
-  type RouterChatModel,
-} from "./models.ts";
+export {
+  createOpenDesignSpec,
+  default,
+  formatOpenDesignUsage,
+  type OpenDesignUsageDeps,
+} from "../../providers/opendesign.ts";
 
 export { KEY_NEVER_EXPIRES, createKeyLogin, getApiKey, refreshKey } from "./auth.ts";
 
@@ -81,134 +44,3 @@ export {
   ROUTER_MODEL_IDS,
   type RouterChatModel,
 } from "./models.ts";
-
-type CatalogSource = "live" | "cache" | "fallback";
-
-function credentialApiKey(credential: RefreshModelsContext["credential"]): string | undefined {
-  if (!credential) return undefined;
-  if (credential.type === "api_key") return credential.key?.trim() || undefined;
-  return credential.access?.trim() || undefined;
-}
-
-export default async function opendesign(pi: ExtensionAPI): Promise<void> {
-  if (process.env.OPENDESIGN_DISABLE?.trim() === "1") return;
-  const baseUrl = resolveBaseUrl();
-  const requested = process.env[OPENDESIGN_MODEL_ENV];
-  const visionIds = parseVisionOverrides(process.env[OPENDESIGN_VISION_MODELS_ENV]);
-
-  // The list currently offered by the provider. A background refresh updates
-  // it without re-registering; /opendesign-refresh re-registers explicitly.
-  let registeredModels: RouterChatModel[] = [];
-  const startupWarnings: string[] = [];
-
-  const choose = (
-    models: readonly RouterChatModel[],
-    source: CatalogSource,
-    apiKey: string | undefined = resolveApiKey(),
-    warn: (message: string) => void = () => {},
-  ): RouterChatModel[] => {
-    // Both lists are widened: a pin the discovered list lacks resolves from the
-    // generated catalog, and skipping the override there would silently drop a
-    // capability the user named -- for the one model they pinned.
-    const chosen = selectModels(applyVisionOverride(models, visionIds), requested, {
-      fallback: applyVisionOverride(ROUTER_MODELS, visionIds),
-      // Entitlement is knowable only when a key discovered the list. A keyless
-      // start can neither prove nor disprove a pin, so refusing one there would
-      // break a session that has no way to check it.
-      allowUnlisted: source === "fallback" || !apiKey,
-    });
-    // Checked against what actually registered, and on every registration: a
-    // refresh can drop the model a stale id names, and a pin narrows the list.
-    const unknownVision = unknownVisionIds(chosen, visionIds);
-    if (unknownVision.length > 0) {
-      warn(`[opendesign] OPENDESIGN_VISION_MODELS names ids this catalog does not register: ${unknownVision.join(", ")}`);
-    }
-    return chosen;
-  };
-
-  /**
-   * Pi's background refresh hook: restore is already covered by the snapshot
-   * read at registration, so only the network phase does work. A failure keeps
-   * the working list rather than breaking the session's model catalog.
-   *
-   * Pi runs this while the TUI is live (at startup and whenever the model
-   * selector opens), so it stays silent: console output here draws over the
-   * interactive interface.
-   */
-  async function refreshModels(context: RefreshModelsContext): Promise<RouterChatModel[]> {
-    if (!context.allowNetwork || context.signal.aborted) return registeredModels;
-    const apiKey = credentialApiKey(context.credential) ?? resolveApiKey();
-    if (!apiKey) return registeredModels;
-    try {
-      const live = await fetchLiveCatalog({
-        apiKey,
-        baseUrl,
-        signal: context.signal,
-        timeoutMs: resolveCatalogTimeoutMs(),
-      });
-      if (context.signal.aborted) return registeredModels;
-      const models = mergeCatalog(live);
-      if (models.length === 0) return registeredModels;
-      writeCachedCatalog(models, catalogCachePath(), { baseUrl, apiKey });
-      const next = choose(models, "live", apiKey);
-      registeredModels = next;
-      return next;
-    } catch {
-      return registeredModels;
-    }
-  }
-
-  const register = (
-    models: readonly RouterChatModel[],
-    source: CatalogSource,
-    warn?: (message: string) => void,
-  ): void => {
-    const chosen = choose(models, source, resolveApiKey(), warn);
-    registeredModels = chosen;
-    pi.registerProvider(OPENDESIGN_PROVIDER, {
-      name: "OpenDesign",
-      baseUrl,
-      apiKey: `$${OPENDESIGN_API_KEY_ENV}`,
-      api: "openai-completions",
-      headers: { "user-agent": "pi-provider-opendesign" },
-      models: chosen,
-      refreshModels,
-      // Router keys do not expire; validating login keeps a bad key from
-      // surfacing as a 401 on the first request.
-      oauth: {
-        name: "OpenDesign (API key)",
-        login: createKeyLogin(),
-        refreshToken: refreshKey,
-        getApiKey,
-      },
-    });
-  };
-
-  const timeoutMs = resolveCatalogTimeoutMs();
-  // No network at registration: the snapshot or generated catalog is enough to
-  // start, and Pi refreshes the live list in the background.
-  const initial = loadCachedCatalog({ apiKey: resolveApiKey(), baseUrl });
-  if (initial.warning) startupWarnings.push(`[opendesign] ${initial.source} catalog (${initial.warning})`);
-  register(initial.models, initial.source, (message) => startupWarnings.push(message));
-
-  pi.on("session_start", (_event, ctx) => {
-    for (const warning of startupWarnings) ctx.ui.notify(warning, "warning");
-  });
-
-  pi.registerCommand("opendesign-refresh", {
-    description: "Refresh the OpenDesign Router model catalog",
-    handler: async (_args, ctx) => {
-      await ctx.waitForIdle();
-      // A refresh can fail at registration (a pin the router no longer offers,
-      // for example). Report it and keep the working catalog instead of leaving
-      // the command rejected and the session on a stale list.
-      try {
-        const fresh = await loadCatalog({ apiKey: resolveApiKey(), baseUrl, timeoutMs: resolveCatalogTimeoutMs() });
-        register(fresh.models, fresh.source, (message) => ctx.ui.notify(message, "warning"));
-        ctx.ui.notify(`OpenDesign catalog refreshed: ${fresh.models.length} models (${fresh.source}).`, "info");
-      } catch (error) {
-        ctx.ui.notify(`OpenDesign catalog refresh failed: ${(error as Error).message}`, "error");
-      }
-    },
-  });
-}

@@ -19,8 +19,6 @@
  * Optional env:
  *   ROUTERPLUS_BASE_URL  override the endpoint (default https://api.routerplus.com/v1)
  */
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import type { RefreshModelsContext } from "@earendil-works/pi-ai";
 
 export const ROUTERPLUS_PROVIDER = "routerplus";
 export const ROUTERPLUS_BASE_URL = "https://api.routerplus.com/v1";
@@ -131,19 +129,7 @@ export function parseRouterPlusCatalog(
   return result;
 }
 
-function credentialApiKey(credential: RefreshModelsContext["credential"]): string | undefined {
-  if (!credential) return undefined;
-  if (credential.type === "api_key") return credential.key?.trim() || undefined;
-  return credential.access?.trim() || undefined;
-}
-
-async function fetchJson(url: string, init: RequestInit, fetchImpl: typeof fetch): Promise<unknown> {
-  const response = await fetchImpl(url, init);
-  if (!response.ok) throw new Error(`RouterPlus request failed (${response.status})`);
-  return response.json();
-}
-
-function toStoredModel(model: RouterPlusModel, baseUrl: string): RouterPlusModel & {
+export function toStoredModel(model: RouterPlusModel, baseUrl: string): RouterPlusModel & {
   provider: string;
   api: "openai-completions";
   baseUrl: string;
@@ -156,7 +142,7 @@ function toStoredModel(model: RouterPlusModel, baseUrl: string): RouterPlusModel
   };
 }
 
-function fromStoredModel(raw: unknown): RouterPlusModel | undefined {
+export function fromStoredModel(raw: unknown): RouterPlusModel | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const model = raw as Partial<RouterPlusModel>;
   if (model.type !== "chat" || typeof model.id !== "string" || !model.id.trim()) return undefined;
@@ -186,80 +172,3 @@ export interface RouterPlusDeps {
   env?: NodeJS.ProcessEnv;
   now?: () => number;
 }
-
-export function createRouterPlusExtension(deps: RouterPlusDeps = {}) {
-  return function routerplusProvider(pi: ExtensionAPI): void {
-    const env = deps.env ?? process.env;
-    const baseUrl = routerplusBaseUrl(env);
-    const fetchImpl = deps.fetch ?? fetch;
-    const now = deps.now ?? Date.now;
-    let models: RouterPlusModel[] = [...FALLBACK_MODELS];
-
-    async function refresh(context: RefreshModelsContext): Promise<RouterPlusModel[]> {
-      const stored = (context.stored?.models ?? [])
-        .filter((model) => model.provider === ROUTERPLUS_PROVIDER)
-        .map(fromStoredModel)
-        .filter((model): model is RouterPlusModel => model !== undefined);
-      if (stored.length > 0) {
-        models = stored;
-        const checkedAt = context.stored?.checkedAt;
-        const fresh =
-          !context.force &&
-          typeof checkedAt === "number" &&
-          now() - checkedAt < ROUTERPLUS_REFRESH_INTERVAL_MS;
-        if (!context.allowNetwork || context.signal.aborted || fresh) return models;
-      } else if (!context.allowNetwork || context.signal.aborted) {
-        return models;
-      }
-
-      const key = credentialApiKey(context.credential);
-      try {
-        const [catalog, deployments] = await Promise.all([
-          fetchJson(
-            ROUTERPLUS_CATALOG_URL,
-            { headers: { accept: "application/json" }, signal: context.signal },
-            fetchImpl,
-          ),
-          key
-            ? fetchJson(
-                `${baseUrl}/models`,
-                {
-                  headers: { accept: "application/json", authorization: `Bearer ${key}` },
-                  signal: context.signal,
-                },
-                fetchImpl,
-              ).catch(() => undefined)
-            : Promise.resolve(undefined),
-        ]);
-        if (context.signal.aborted) return models;
-        const discovered = parseRouterPlusCatalog(catalog, parseInputModalities(deployments));
-        if (discovered.length === 0) return models;
-        models = discovered;
-        await context.publish({
-          persist: {
-            models: discovered.map((model) => toStoredModel(model, baseUrl)),
-            checkedAt: now(),
-          },
-          update: () => {
-            models = discovered;
-          },
-        });
-        return models;
-      } catch {
-        // Keep the previous/fallback list when the network refresh fails.
-        return models;
-      }
-    }
-
-    pi.registerProvider(ROUTERPLUS_PROVIDER, {
-      name: "RouterPlus",
-      baseUrl,
-      apiKey: "$ROUTERPLUS_API_KEY",
-      api: "openai-completions",
-      models,
-      refreshModels: refresh,
-    });
-  };
-}
-
-export default createRouterPlusExtension();

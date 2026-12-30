@@ -36,8 +36,6 @@ import { execFileSync } from "node:child_process";
 import { accessSync, constants, readFileSync } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import type { ProviderModelConfig } from "@earendil-works/pi-coding-agent";
 
 export const FIREWORKS_PROVIDER = "fireworks";
 
@@ -226,30 +224,4 @@ export function expiryWarning(expiresAt: Date | undefined, now: number = Date.no
   if (remaining > EXPIRY_WARNING_MS) return undefined;
   const hours = Math.max(1, Math.round(remaining / HOUR_MS));
   return `Fireworks key expires in ${hours}h. Run \`nexus login\` to renew it.`;
-}
-
-export default function fireworksProvider(pi: ExtensionAPI): void {
-  const apiKey = nexusKeyCommand();
-  if (!apiKey) return;
-  pi.registerProvider(FIREWORKS_PROVIDER, {
-    // The built-in provider is "Fireworks"; this extension routes through Nexus,
-    // so keep the displayed provider name short and unambiguous.
-    name: "Nexus",
-    apiKey,
-    refreshModels: (context) => {
-      const stored = context.stored?.models ?? [];
-      if (stored.length === 0) return Promise.resolve([]);
-      const offered = nexusCatalogIds();
-      // Without a catalog there is nothing to filter on, so leave Pi's list as is.
-      const models = offered ? keepOfferedModels(stored, offered) : stored;
-      // Pi's built-in rows carry full resource paths; Nexus accepts the short
-      // slug and the picker reads far better with it.
-      return Promise.resolve(shortPickerModels(models) as unknown as ProviderModelConfig[]);
-    },
-  });
-
-  pi.on("session_start", (_event, ctx) => {
-    const warning = expiryWarning(readKeyExpiry());
-    if (warning) ctx.ui.notify(warning, "warning");
-  });
 }

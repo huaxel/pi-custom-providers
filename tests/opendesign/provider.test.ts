@@ -87,7 +87,7 @@ test("registers the provider and a catalog refresh command without a key", async
     assert.equal(provider?.config.api, "openai-completions");
     assert.equal(provider?.config.apiKey, `$${OPENDESIGN_API_KEY_ENV}`);
     assert.equal((provider?.config.models as unknown[]).length, ROUTER_MODELS.length);
-    assert.deepEqual(commands, ["opendesign-refresh"]);
+    assert.deepEqual(commands, ["opendesign-refresh", "opendesign-usage"]);
 
     // Both auth surfaces: the env var keeps CI working, the oauth block gives
     // /login a flow that validates the pasted key.
@@ -358,7 +358,7 @@ test("a keyless start with an old snapshot still honours a pin the snapshot lack
     assert.equal(providers.length, 1, "a keyless start must still register");
     const models = providers[0]?.config.models as Array<{ id: string }>;
     assert.deepEqual(models.map((model) => model.id), ["gpt-6.3-astra"]);
-    assert.deepEqual(commands, ["opendesign-refresh"]);
+    assert.deepEqual(commands, ["opendesign-refresh", "opendesign-usage"]);
   } finally {
     globalThis.fetch = realFetch;
     rmSync(dir, { recursive: true, force: true });

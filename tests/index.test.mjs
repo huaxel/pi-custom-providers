@@ -41,7 +41,11 @@ try {
   await customProviders(pi);
 
   const names = providers.map((provider) => provider.name).sort();
-  assert.deepEqual(names, ["opendesign", "routerplus", "tarka"]);
+  assert.deepEqual(names, [
+    "opendesign",
+    "routerplus",
+    "tarka",
+  ]);
   assert.ok(commands.includes("opendesign-refresh"));
   assert.ok(commands.includes("opendesign-usage"));
   assert.ok(commands.includes("routerplus-usage"));

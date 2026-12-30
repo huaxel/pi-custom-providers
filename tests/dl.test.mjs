@@ -9,7 +9,6 @@ const {
   DEFAULT_MODEL_ID,
   FALLBACK_MODELS,
   compactTokens,
-  createDlExtension,
   dlBudgetExhausted,
   envDlKey,
   escapeLiteralApiKey,
@@ -24,6 +23,7 @@ const {
   readDlCredential,
   readDlKey,
 } = await import(new URL("../lib/dl.ts", import.meta.url));
+const { createDlExtension } = await import(new URL("../providers/dl.ts", import.meta.url));
 
 function writeKey(dir, value = { version: 1, key: "dl_sk_test", baseUrl: "https://api.dl.new", plan: "plus" }) {
   const file = join(dir, "directionallylocal", "dl-key.json");

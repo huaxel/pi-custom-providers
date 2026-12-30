@@ -1,8 +1,8 @@
 /**
  * Custom model providers for Pi.
  *
- * One package bundles the providers that used to live as separate local
- * extensions in the dotfiles Pi setup:
+ * The package is a catalog of ProviderSpecs (`providers/`) registered by one
+ * shared runtime (`lib/registry/`):
  *
  * - Fireworks (Nexus): authenticates the built-in Fireworks provider with the
  *   Nexus keychain key and filters its catalog to what the account can call.
@@ -13,25 +13,17 @@
  *   live catalog discovery.
  * - dl: registers Directionally Local's plan models, with limit fallback.
  *
- * The OpenDesign and RouterPlus usage bars register their fetchers in the
- * dynamic footer's usage-fetcher module when it is installed.
+ * Usage bars for RouterPlus and OpenDesign come from the shared
+ * `@juanbenjumea/pi-provider-usage-fetcher` registry that the footer reads;
+ * each spec contributes its adapter id and aliases there.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
-import dlProvider from "./lib/dl.ts";
-import fireworksProvider from "./lib/fireworks.ts";
-import opendesignProvider from "./lib/opendesign/index.ts";
-import opendesignUsage from "./lib/opendesign-usage.ts";
-import routerplusProvider from "./lib/routerplus.ts";
-import routerplusUsage from "./lib/routerplus-usage.ts";
-import tarkaProvider from "./lib/tarka.ts";
+import { registerProviderSpecs } from "./lib/registry/register.ts";
+import { providerSpecs } from "./providers/index.ts";
 
-export default async function customProviders(pi: ExtensionAPI): Promise<void> {
-  fireworksProvider(pi);
-  tarkaProvider(pi);
-  routerplusProvider(pi);
-  await dlProvider(pi);
-  await opendesignProvider(pi);
-  await routerplusUsage(pi);
-  await opendesignUsage(pi);
+export default async function customProviders(pi: ExtensionAPI): Promise<string[]> {
+  const specs = providerSpecs();
+  const registered = await registerProviderSpecs(pi, specs);
+  return registered;
 }
