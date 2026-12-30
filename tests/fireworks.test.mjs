@@ -21,10 +21,23 @@ try {
   const launcher = join(bin, "nexus");
   fs.writeFileSync(launcher, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
   assert.equal(fireworks.nexusLauncher(tmp), launcher);
+  assert.equal(fireworks.nexusKeyExporter(tmp), undefined, "no lean exporter yet");
   assert.equal(
     fireworks.nexusKeyCommand(tmp),
-    `!${JSON.stringify(launcher)} key export --stored-only`,
-    "runs the stored-only export, which never repairs deps inside a request",
+    `!${launcher} key export --stored-only`,
+    "older installs fall back to the launcher's stored-only export",
+  );
+
+  // Lean exporter: Pi's 10s shell-command budget is too tight for the full CLI.
+  const exporterDir = join(tmp, ".nexus", "cli", "packages", "setup-cli", "bin");
+  fs.mkdirSync(exporterDir, { recursive: true });
+  const exporter = join(exporterDir, "nexus-key-export.mjs");
+  fs.writeFileSync(exporter, "// lean key export\n");
+  assert.equal(fireworks.nexusKeyExporter(tmp), exporter);
+  assert.equal(
+    fireworks.nexusKeyCommand(tmp),
+    `!${process.execPath} ${exporter} --home ${tmp} key export --stored-only`,
+    "prefers the lean exporter with Pi's Node and an explicit home",
   );
 
   // --- expiry state -------------------------------------------------------

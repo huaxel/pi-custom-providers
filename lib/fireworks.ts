@@ -15,7 +15,11 @@
  *
  * `--stored-only` is what Nexus's own harness integrations run
  * (`keyExportArgv`): it keeps a keychain read from repairing its Node
- * dependencies with `npm install` inside Pi's request path.
+ * dependencies with `npm install` inside Pi's request path. We invoke the
+ * lean `nexus-key-export.mjs` entry point directly with Pi's Node: the full
+ * `nexus` launcher loads the whole CLI and runs its update check, which can
+ * take longer than Pi's 10-second shell-command timeout and fail the request.
+ * Older Nexus installs without the lean exporter fall back to the launcher.
  *
  * Registration is skipped when the Nexus launcher is not installed, so hosts
  * without Nexus keep Pi's built-in FIREWORKS_API_KEY environment auth.
@@ -52,11 +56,41 @@ export function nexusLauncher(home: string = os.homedir()): string | undefined {
   }
 }
 
+const KEY_EXPORT_RELATIVE = path.join(
+  ".nexus",
+  "cli",
+  "packages",
+  "setup-cli",
+  "bin",
+  "nexus-key-export.mjs",
+);
+
+/** The lean Nexus key exporter, or undefined on installs that only have the full CLI. */
+export function nexusKeyExporter(home: string = os.homedir()): string | undefined {
+  const exporter = path.join(home, KEY_EXPORT_RELATIVE);
+  try {
+    accessSync(exporter, constants.R_OK);
+    return exporter;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Quote one shell argument for the `/bin/sh` Pi runs `!command` auth through. */
+function shellQuote(value: string): string {
+  if (/^[A-Za-z0-9_./-]+$/.test(value)) return value;
+  return `'${value.replace(/'/g, `'\\''`)}'`;
+}
+
 export function nexusKeyCommand(home: string = os.homedir()): string | undefined {
   const launcher = nexusLauncher(home);
   if (!launcher) return undefined;
-  // apiKey values run through a shell; quote the path in case HOME has spaces.
-  return `!${JSON.stringify(launcher)} key export --stored-only`;
+  const exporter = nexusKeyExporter(home);
+  if (exporter) {
+    return `!${shellQuote(process.execPath)} ${shellQuote(exporter)} --home ${shellQuote(home)} key export --stored-only`;
+  }
+  // Older Nexus installs have no lean exporter; the launcher still works, just slower.
+  return `!${shellQuote(launcher)} key export --stored-only`;
 }
 
 /**
