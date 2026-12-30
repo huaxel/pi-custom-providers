@@ -9,15 +9,18 @@ import opendesign from "../../lib/opendesign/index.ts";
 import { OPENDESIGN_API_KEY_ENV, OPENDESIGN_BASE_URL, OPENDESIGN_PROVIDER, ROUTER_MODELS } from "../../lib/opendesign/models.ts";
 
 type CommandHandler = (args: string, ctx: unknown) => Promise<void>;
+type SessionStartHandler = (event: unknown, ctx: unknown) => unknown;
 
 function fakePi() {
   const providers: Array<{ name: string; config: Record<string, unknown> }> = [];
   const commands: string[] = [];
   const handlers = new Map<string, CommandHandler>();
+  const sessionStartHandlers: SessionStartHandler[] = [];
   return {
     providers,
     commands,
     handlers,
+    sessionStartHandlers,
     pi: {
       registerProvider(name: string, config: Record<string, unknown>) {
         providers.push({ name, config });
@@ -26,8 +29,19 @@ function fakePi() {
         commands.push(name);
         handlers.set(name, options.handler);
       },
+      on(event: string, handler: SessionStartHandler) {
+        if (event === "session_start") sessionStartHandlers.push(handler);
+      },
     },
   };
+}
+
+/** Run session_start handlers and return the notifications they emit. */
+async function runSessionStart(sessionStartHandlers: SessionStartHandler[]) {
+  const notifications: Array<{ message: string; level?: string }> = [];
+  const ctx = { ui: { notify: (message: string, level?: string) => notifications.push({ message, level }) } };
+  for (const handler of sessionStartHandlers) await handler({ reason: "startup" }, ctx);
+  return notifications;
 }
 
 /** Run a slash command the way Pi does, capturing the notifications it emits. */
@@ -389,22 +403,22 @@ test("OPENDESIGN_VISION_MODELS widens the registered modalities, and warns on a 
   process.env.OPENDESIGN_VISION_MODELS = "glm-5.4,not-a-model";
   delete process.env.OPENDESIGN_API_KEY;
   const realFetch = globalThis.fetch;
-  const warnings: string[] = [];
-  const realWarn = console.warn;
-  console.warn = (message: string) => warnings.push(String(message));
   globalThis.fetch = (async () => {
     throw new Error("offline");
   }) as typeof fetch;
   try {
-    const { pi, providers } = fakePi();
+    const { pi, providers, sessionStartHandlers } = fakePi();
     await opendesign(pi as never);
     const models = providers[0]?.config.models as Array<{ id: string; input: string[] }>;
     assert.deepEqual(models.find((model) => model.id === "glm-5.4")?.input, ["text", "image"]);
     assert.deepEqual(models.find((model) => model.id === "deepseek-v4-flash")?.input, ["text"]);
-    assert.match(warnings.join("\n"), /names ids this catalog does not register: not-a-model/);
+    const notifications = await runSessionStart(sessionStartHandlers);
+    assert.match(
+      notifications.map((notification) => notification.message).join("\n"),
+      /names ids this catalog does not register: not-a-model/,
+    );
   } finally {
     globalThis.fetch = realFetch;
-    console.warn = realWarn;
     rmSync(dir, { recursive: true, force: true });
     for (const [name, value] of [
       ["OPENDESIGN_MODEL", previous.model],
@@ -474,9 +488,6 @@ test("a refresh keeps the override and reports an id the fresh catalog dropped",
     agent: process.env.PI_CODING_AGENT_DIR,
   };
   const realFetch = globalThis.fetch;
-  const warnings: string[] = [];
-  const realWarn = console.warn;
-  console.warn = (message: string) => warnings.push(String(message));
   globalThis.fetch = (async () => {
     throw new Error("offline");
   }) as typeof fetch;
@@ -510,13 +521,15 @@ test("a refresh keeps the override and reports an id the fresh catalog dropped",
       }),
     })) as unknown as typeof fetch;
 
-    await runCommand(handlers, "opendesign-refresh");
+    const result = await runCommand(handlers, "opendesign-refresh");
     const after = providers[1]?.config.models as Array<{ id: string; input: string[] }>;
     assert.deepEqual(after.map((model) => model.id), ["deepseek-v4.1-flash"]);
-    assert.match(warnings.join("\n"), /does not register: glm-5.4/);
+    assert.match(
+      result.notifications.map((notification) => notification.message).join("\n"),
+      /does not register: glm-5.4/,
+    );
   } finally {
     globalThis.fetch = realFetch;
-    console.warn = realWarn;
     rmSync(dir, { recursive: true, force: true });
     for (const [name, value] of [
       ["OPENDESIGN_API_KEY", previous.key],
@@ -598,6 +611,71 @@ test("startup never waits on the network; refreshModels discovers the live catal
       ["OPENDESIGN_MODEL", previous.model],
       ["OPENDESIGN_MODELS_CACHE", previous.cache],
       ["PI_CODING_AGENT_DIR", previous.agent],
+    ] as const) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+});
+
+test("background refresh emits no console output that would draw over the TUI", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "opendesign-silent-refresh-"));
+  const previous = {
+    key: process.env.OPENDESIGN_API_KEY,
+    model: process.env.OPENDESIGN_MODEL,
+    cache: process.env.OPENDESIGN_MODELS_CACHE,
+    vision: process.env.OPENDESIGN_VISION_MODELS,
+  };
+  process.env.OPENDESIGN_API_KEY = "sk-silent";
+  delete process.env.OPENDESIGN_MODEL;
+  process.env.OPENDESIGN_MODELS_CACHE = join(dir, "models.json");
+  process.env.OPENDESIGN_VISION_MODELS = "glm-5.4";
+  const realFetch = globalThis.fetch;
+  let reply = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      data: [
+        {
+          id: "deepseek-v4.1-flash",
+          context_length: 1_048_000,
+          max_completion_tokens: 128_000,
+          architecture: { input_modalities: ["text"], output_modalities: ["text"] },
+        },
+      ],
+    }),
+  });
+  globalThis.fetch = (async () => reply()) as unknown as typeof fetch;
+  const logged: string[] = [];
+  const consoleMethods = ["log", "info", "warn", "error"] as const;
+  const originals = consoleMethods.map((method) => console[method]);
+  for (const method of consoleMethods) console[method] = (...args: unknown[]) => logged.push(args.join(" "));
+  try {
+    const { pi, providers } = fakePi();
+    await opendesign(pi as never);
+    logged.length = 0;
+    const refreshModels = providers[0]?.config.refreshModels as (context: unknown) => Promise<Array<{ id: string }>>;
+    const context = {
+      allowNetwork: true,
+      credential: { type: "oauth", access: "sk-silent", refresh: "sk-silent", expires: 1 },
+      signal: new AbortController().signal,
+      publish: async () => true,
+    };
+    await refreshModels(context);
+    reply = async () => {
+      throw new Error("router unreachable");
+    };
+    await refreshModels(context);
+    assert.deepEqual(logged, [], "a background refresh must not write to the TUI");
+  } finally {
+    for (const [index, method] of consoleMethods.entries()) console[method] = originals[index]!;
+    globalThis.fetch = realFetch;
+    rmSync(dir, { recursive: true, force: true });
+    for (const [name, value] of [
+      ["OPENDESIGN_API_KEY", previous.key],
+      ["OPENDESIGN_MODEL", previous.model],
+      ["OPENDESIGN_MODELS_CACHE", previous.cache],
+      ["OPENDESIGN_VISION_MODELS", previous.vision],
     ] as const) {
       if (value === undefined) delete process.env[name];
       else process.env[name] = value;

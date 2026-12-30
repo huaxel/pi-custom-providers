@@ -326,7 +326,7 @@ export function readCachedCatalog(path = catalogCachePath()): CatalogSnapshot | 
 export function writeCachedCatalog(
   models: readonly RouterChatModel[],
   path = catalogCachePath(),
-  binding: { baseUrl?: string; apiKey?: string } = {},
+  binding: { baseUrl?: string; apiKey?: string; warn?: (message: string) => void } = {},
 ): void {
   const temporary = `${path}.${process.pid}.tmp`;
   const baseUrl = normalizeBaseUrl(binding.baseUrl ?? resolveBaseUrl());
@@ -345,7 +345,7 @@ export function writeCachedCatalog(
     } catch {
       // Nothing to clean up; the write itself already failed.
     }
-    console.warn(`[opendesign] could not cache the catalog at ${path}: ${(error as Error).message}`);
+    binding.warn?.(`[opendesign] could not cache the catalog at ${path}: ${(error as Error).message}`);
   }
 }
 
