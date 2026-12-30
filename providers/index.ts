@@ -6,8 +6,11 @@
  * here — no extension plumbing.
  */
 import type { ProviderSpec } from "../lib/registry/spec.ts";
+import { createCliProxyApiSpec } from "./cliproxyapi.ts";
 import { createDlSpec } from "./dl.ts";
 import { createFireworksSpec } from "./fireworks.ts";
+import { createLiteLlmSpec } from "./litellm.ts";
+import { createOpenAICompatibleSpec } from "./openai-compatible.ts";
 import { createOpenDesignSpec } from "./opendesign.ts";
 import { createRouterPlusSpec } from "./routerplus.ts";
 import { createTarkaSpec } from "./tarka.ts";
@@ -20,14 +23,20 @@ export function providerSpecs(): ProviderSpec[] {
     createRouterPlusSpec(),
     createOpenDesignSpec(),
     createDlSpec(),
+    createLiteLlmSpec(),
+    createCliProxyApiSpec(),
+    createOpenAICompatibleSpec(),
   ];
 }
 
+export { createCliProxyApiSpec, CLIPROXYAPI_PROVIDER } from "./cliproxyapi.ts";
 export {
   createDlExtension,
   createDlSpec,
 } from "./dl.ts";
 export { createFireworksSpec, default as fireworksProvider } from "./fireworks.ts";
+export { createLiteLlmSpec, LITELLM_PROVIDER } from "./litellm.ts";
+export { createOpenAICompatibleSpec, OPENAI_COMPATIBLE_PROVIDER } from "./openai-compatible.ts";
 export { createOpenDesignSpec, default as opendesignProvider } from "./opendesign.ts";
 export { createRouterPlusExtension, createRouterPlusSpec } from "./routerplus.ts";
 export { createTarkaSpec, default as tarkaProvider } from "./tarka.ts";

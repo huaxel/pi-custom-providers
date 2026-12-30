@@ -10,7 +10,10 @@
     "tarka",
     "routerplus",
     "opendesign",
-    "dl"
+    "dl",
+    "litellm",
+    "cliproxyapi",
+    "openai-compatible"
   ],
   "engines": {
     "node": ">=22.18.0"

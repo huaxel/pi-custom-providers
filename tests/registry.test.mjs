@@ -47,10 +47,15 @@ await runTests(
   {
     "the catalog lists one spec per built-in provider": async () => {
       const specs = providerSpecs();
+      const litellm = specs.find((spec) => spec.id === "litellm");
+      assert.equal(litellm?.usage?.provider, "litellm");
       const ids = specs.map((spec) => spec.id).sort();
       assert.deepEqual(ids, [
+        "cliproxyapi",
         "dl",
         "fireworks",
+        "litellm",
+        "openai-compatible",
         "opendesign",
         "routerplus",
         "tarka",
@@ -197,7 +202,7 @@ await runTests(
           PI_CODING_AGENT_DIR: dir,
         });
         // tarka uses a stored credential; routerplus/opendesign use env configs.
-        // fireworks (no Nexus) and dl (no key) skip.
+        // fireworks (no Nexus), dl (no key), and the env-gated relays skip.
         assert.deepEqual(registered.sort(), [
           "opendesign",
           "routerplus",

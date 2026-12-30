@@ -68,6 +68,20 @@ When another provider returns 402 or 429, the extension can switch the session t
 
 Commands: `/dl-relogin` reloads the key after `dl login`; `/dl-usage` shows the remaining weekly budget.
 
+### Gateway relays
+
+Self-hosted OpenAI-compatible gateways register only when their base URL is configured, and discover models from the gateway itself:
+
+| Provider id | Environment | Discovery |
+|---|---|---|
+| `litellm` | `LITELLM_BASE_URL`, `LITELLM_API_KEY` | `GET /model/info` (limits and prices), falling back to `GET /models` |
+| `cliproxyapi` | `CLIPROXYAPI_BASE_URL`, `CLIPROXYAPI_API_KEY` | `GET /models` merged with token limits from `GET /v1beta/models` |
+| `openai-compatible` | `OPENAI_COMPATIBLE_BASE_URL`, `OPENAI_COMPATIBLE_API_KEY`, optional `OPENAI_COMPATIBLE_NAME` | `GET /models` |
+
+LiteLLM's usage bar reads the key budget from `GET {proxy}/key/info` (`spend` / `max_budget` / `budget_duration` / `budget_reset_at`) through the fetcher's `litellm` adapter.
+
+`openai-compatible` covers NewAPI, OneAPI, Ollama, vLLM, llama.cpp, and plain reverse proxies. Discovered models stay conservative (text-only, no reasoning, zero cost) unless the gateway reports otherwise.
+
 ## Usage bars
 
 Usage adapters are not implemented in this package. Each provider spec names its adapter in `@juanbenjumea/pi-provider-usage-fetcher`'s `PROVIDER_FETCHERS` registry (and any aliases in `PROVIDER_MAP`), which is the same registry `@juanbenjumea/pi-dynamic-footer` reads. RouterPlus and OpenDesign already ship there, so the footer gets their bars without runtime patching; `/routerplus-usage` and `/opendesign-usage` are generated from the same specs.
