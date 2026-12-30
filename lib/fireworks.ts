@@ -82,16 +82,26 @@ function shellQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
+/**
+ * Variables that load code into Node or its shared libraries before the key
+ * is read. Nexus's own harness helpers clear the same set; a project's or
+ * wrapper's environment must not be able to intercept the key export.
+ */
+const UNSET_CODE_LOADING_ENV =
+  "unset NODE_OPTIONS NODE_PATH LD_PRELOAD LD_LIBRARY_PATH LD_AUDIT " +
+  "DYLD_INSERT_LIBRARIES DYLD_LIBRARY_PATH DYLD_FRAMEWORK_PATH " +
+  "BASH_ENV ENV OPENSSL_CONF OPENSSL_MODULES OPENSSL_ENGINES;";
+
 export function nexusKeyCommand(home: string = os.homedir()): string | undefined {
   const launcher = nexusLauncher(home);
   if (!launcher) return undefined;
   const exporter = nexusKeyExporter(home);
   if (exporter) {
-    return `!${shellQuote(process.execPath)} ${shellQuote(exporter)} --home ${shellQuote(home)} key export --stored-only`;
+    return `!${UNSET_CODE_LOADING_ENV} ${shellQuote(process.execPath)} ${shellQuote(exporter)} --home ${shellQuote(home)} key export --stored-only`;
   }
   // Older Nexus installs have no lean exporter; skip the CLI's network update
   // check so the launcher stays closer to Pi's 10-second command timeout.
-  return `!NEXUS_NO_UPDATE_CHECK=1 ${shellQuote(launcher)} key export --stored-only`;
+  return `!${UNSET_CODE_LOADING_ENV} NEXUS_NO_UPDATE_CHECK=1 ${shellQuote(launcher)} key export --stored-only`;
 }
 
 /**

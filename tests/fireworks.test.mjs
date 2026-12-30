@@ -23,9 +23,13 @@ try {
   fs.writeFileSync(launcher, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
   assert.equal(fireworks.nexusLauncher(tmp), launcher);
   assert.equal(fireworks.nexusKeyExporter(tmp), undefined, "no lean exporter yet");
+  const unsetPrefix =
+    "unset NODE_OPTIONS NODE_PATH LD_PRELOAD LD_LIBRARY_PATH LD_AUDIT " +
+    "DYLD_INSERT_LIBRARIES DYLD_LIBRARY_PATH DYLD_FRAMEWORK_PATH " +
+    "BASH_ENV ENV OPENSSL_CONF OPENSSL_MODULES OPENSSL_ENGINES;";
   assert.equal(
     fireworks.nexusKeyCommand(tmp),
-    `!NEXUS_NO_UPDATE_CHECK=1 ${launcher} key export --stored-only`,
+    `!${unsetPrefix} NEXUS_NO_UPDATE_CHECK=1 ${launcher} key export --stored-only`,
     "older installs fall back to the launcher's stored-only export without its update check",
   );
 
@@ -37,7 +41,7 @@ try {
   assert.equal(fireworks.nexusKeyExporter(tmp), exporter);
   assert.equal(
     fireworks.nexusKeyCommand(tmp),
-    `!${process.execPath} ${exporter} --home ${tmp} key export --stored-only`,
+    `!${unsetPrefix} ${process.execPath} ${exporter} --home ${tmp} key export --stored-only`,
     "prefers the lean exporter with Pi's Node and an explicit home",
   );
 
@@ -60,11 +64,20 @@ process.stdout.write("fw_fixture " + args[1]);
 `,
   );
   const spacedCommand = fireworks.nexusKeyCommand(spacedHome);
-  assert.equal(
-    execSync(spacedCommand.slice(1), { encoding: "utf-8", timeout: 10_000, stdio: ["ignore", "pipe", "pipe"] }),
-    `fw_fixture ${spacedHome}`,
-    "passes the home as one shell argument like Nexus's own harness helpers",
-  );
+  const previousNodeOptions = process.env.NODE_OPTIONS;
+  try {
+    // If the command did not clear NODE_OPTIONS, Node would fail to start the
+    // exporter before it ever reaches the keychain.
+    process.env.NODE_OPTIONS = "--require /nonexistent/must-not-load.js";
+    assert.equal(
+      execSync(spacedCommand.slice(1), { encoding: "utf-8", timeout: 10_000, stdio: ["ignore", "pipe", "pipe"] }),
+      `fw_fixture ${spacedHome}`,
+      "passes the home as one shell argument and ignores code-loading env vars",
+    );
+  } finally {
+    if (previousNodeOptions === undefined) delete process.env.NODE_OPTIONS;
+    else process.env.NODE_OPTIONS = previousNodeOptions;
+  }
 
   // --- expiry state -------------------------------------------------------
   const stateFile = join(tmp, ".nexus", "minted-key.json");
