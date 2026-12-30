@@ -64,6 +64,6 @@
   },
   "homepage": "https://github.com/huaxel/pi-custom-providers#readme",
   "dependencies": {
-    "@juanbenjumea/pi-provider-usage-fetcher": "^0.9.0"
+    "@juanbenjumea/pi-provider-usage-fetcher": "^0.10.0"
   }
 }
