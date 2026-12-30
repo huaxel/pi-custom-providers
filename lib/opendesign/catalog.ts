@@ -358,6 +358,26 @@ export function describeCacheAge(savedAt: number | undefined, now = Date.now()):
 }
 
 /**
+ * Synchronous startup list: the last-good snapshot when it matches this
+ * account, else the generated fallback. Never touches the network, so provider
+ * registration does not wait on the router; background discovery refreshes it.
+ */
+export function loadCachedCatalog(options: {
+  apiKey?: string;
+  baseUrl?: string;
+} = {}): { models: RouterChatModel[]; source: "cache" | "fallback"; warning?: string } {
+  const cached = readCachedCatalog();
+  if (cached && snapshotMatches(cached, options)) {
+    return {
+      models: cached.models,
+      source: "cache",
+      ...(options.apiKey ? {} : { warning: `no API key; ${describeCacheAge(cached.savedAt)}` }),
+    };
+  }
+  return { models: [...ROUTER_MODELS], source: "fallback" };
+}
+
+/**
  * Resolve the model list: live catalog, then last-good snapshot, then the
  * generated fallback. Returns the models and how they were obtained.
  */

@@ -2,10 +2,11 @@
  * OpenDesign Router provider for Pi.
  *
  * Registers https://amr-link.open-design.ai/v1 as an OpenAI-compatible provider.
- * The model list comes from the router's own GET /v1/models at load, so limits
- * match what the API enforces (the marketing pages advertise up to 393K output
- * where the API caps at 128K). A last-good snapshot, then the generated catalog
- * in models.ts, cover an offline or unauthenticated start.
+ * Startup registers the last-good snapshot or the generated catalog in models.ts
+ * immediately, without waiting on the network. Pi's background refresh (the
+ * refreshModels hook) then discovers GET /v1/models, so limits match what the
+ * API enforces (the marketing pages advertise up to 393K output where the API
+ * caps at 128K).
  *
  * Auth is `$OPENDESIGN_API_KEY`, which gives `/login opendesign` an API-key
  * flow; a stored key also powers startup discovery and outranks the variable.
@@ -20,10 +21,15 @@
  *   OPENDESIGN_VISION_MODELS  ids to treat as image-capable (see applyVisionOverride)
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { RefreshModelsContext } from "@earendil-works/pi-ai";
 
 import { createKeyLogin, getApiKey, refreshKey } from "./auth.ts";
 import {
+  catalogCachePath,
+  fetchLiveCatalog,
+  loadCachedCatalog,
   loadCatalog,
+  mergeCatalog,
   resolveApiKey,
   resolveBaseUrl,
   resolveCatalogTimeoutMs,
@@ -31,6 +37,7 @@ import {
   parseVisionOverrides,
   selectModels,
   unknownVisionIds,
+  writeCachedCatalog,
 } from "./catalog.ts";
 import {
   OPENDESIGN_API_KEY_ENV,
@@ -48,6 +55,7 @@ export {
   CATALOG_TIMEOUT_MS,
   catalogCachePath,
   fetchLiveCatalog,
+  loadCachedCatalog,
   loadCatalog,
   mergeCatalog,
   readCachedCatalog,
@@ -74,6 +82,14 @@ export {
   type RouterChatModel,
 } from "./models.ts";
 
+type CatalogSource = "live" | "cache" | "fallback";
+
+function credentialApiKey(credential: RefreshModelsContext["credential"]): string | undefined {
+  if (!credential) return undefined;
+  if (credential.type === "api_key") return credential.key?.trim() || undefined;
+  return credential.access?.trim() || undefined;
+}
+
 export default async function opendesign(pi: ExtensionAPI): Promise<void> {
   if (process.env.OPENDESIGN_DISABLE?.trim() === "1") {
     console.info("[opendesign] disabled by OPENDESIGN_DISABLE=1");
@@ -83,7 +99,15 @@ export default async function opendesign(pi: ExtensionAPI): Promise<void> {
   const requested = process.env[OPENDESIGN_MODEL_ENV];
   const visionIds = parseVisionOverrides(process.env[OPENDESIGN_VISION_MODELS_ENV]);
 
-  const register = (models: readonly RouterChatModel[], source: "live" | "cache" | "fallback"): void => {
+  // The list currently offered by the provider. A background refresh updates
+  // it without re-registering; /opendesign-refresh re-registers explicitly.
+  let registeredModels: RouterChatModel[] = [];
+
+  const choose = (
+    models: readonly RouterChatModel[],
+    source: CatalogSource,
+    apiKey: string | undefined = resolveApiKey(),
+  ): RouterChatModel[] => {
     // Both lists are widened: a pin the discovered list lacks resolves from the
     // generated catalog, and skipping the override there would silently drop a
     // capability the user named -- for the one model they pinned.
@@ -92,7 +116,7 @@ export default async function opendesign(pi: ExtensionAPI): Promise<void> {
       // Entitlement is knowable only when a key discovered the list. A keyless
       // start can neither prove nor disprove a pin, so refusing one there would
       // break a session that has no way to check it.
-      allowUnlisted: source === "fallback" || !resolveApiKey(),
+      allowUnlisted: source === "fallback" || !apiKey,
     });
     // Checked against what actually registered, and on every registration: a
     // refresh can drop the model a stale id names, and a pin narrows the list.
@@ -102,6 +126,44 @@ export default async function opendesign(pi: ExtensionAPI): Promise<void> {
         `[opendesign] OPENDESIGN_VISION_MODELS names ids this catalog does not register: ${unknownVision.join(", ")}`,
       );
     }
+    return chosen;
+  };
+
+  /**
+   * Pi's background refresh hook: restore is already covered by the snapshot
+   * read at registration, so only the network phase does work. A failure keeps
+   * the working list rather than breaking the session's model catalog.
+   */
+  async function refreshModels(context: RefreshModelsContext): Promise<RouterChatModel[]> {
+    if (!context.allowNetwork || context.signal.aborted) return registeredModels;
+    const apiKey = credentialApiKey(context.credential) ?? resolveApiKey();
+    if (!apiKey) return registeredModels;
+    try {
+      const live = await fetchLiveCatalog({
+        apiKey,
+        baseUrl,
+        signal: context.signal,
+        timeoutMs: resolveCatalogTimeoutMs(),
+      });
+      if (context.signal.aborted) return registeredModels;
+      const models = mergeCatalog(live);
+      if (models.length === 0) return registeredModels;
+      writeCachedCatalog(models, catalogCachePath(), { baseUrl, apiKey });
+      const next = choose(models, "live", apiKey);
+      registeredModels = next;
+      console.info(`[opendesign] loaded ${next.length} models from the router`);
+      return next;
+    } catch (error) {
+      if (!context.signal.aborted) {
+        console.warn(`[opendesign] live catalog refresh failed: ${(error as Error).message}`);
+      }
+      return registeredModels;
+    }
+  }
+
+  const register = (models: readonly RouterChatModel[], source: CatalogSource): void => {
+    const chosen = choose(models, source);
+    registeredModels = chosen;
     pi.registerProvider(OPENDESIGN_PROVIDER, {
       name: "OpenDesign",
       baseUrl,
@@ -109,6 +171,7 @@ export default async function opendesign(pi: ExtensionAPI): Promise<void> {
       api: "openai-completions",
       headers: { "user-agent": "pi-provider-opendesign" },
       models: chosen,
+      refreshModels,
       // Router keys do not expire; validating login keeps a bad key from
       // surfacing as a 401 on the first request.
       oauth: {
@@ -121,13 +184,13 @@ export default async function opendesign(pi: ExtensionAPI): Promise<void> {
   };
 
   const timeoutMs = resolveCatalogTimeoutMs();
-  const catalog = await loadCatalog({ apiKey: resolveApiKey(), baseUrl, timeoutMs });
-  if (catalog.source === "live") {
-    console.info(`[opendesign] loaded ${catalog.models.length} models from the router`);
-  } else if (catalog.warning) {
-    console.warn(`[opendesign] ${catalog.source} catalog (${catalog.warning})`);
+  // No network at registration: the snapshot or generated catalog is enough to
+  // start, and Pi refreshes the live list in the background.
+  const initial = loadCachedCatalog({ apiKey: resolveApiKey(), baseUrl });
+  if (initial.warning) {
+    console.warn(`[opendesign] ${initial.source} catalog (${initial.warning})`);
   }
-  register(catalog.models, catalog.source);
+  register(initial.models, initial.source);
 
   pi.registerCommand("opendesign-refresh", {
     description: "Refresh the OpenDesign Router model catalog",

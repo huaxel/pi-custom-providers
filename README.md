@@ -22,7 +22,7 @@ To pin a tag or commit, append `@v0.1.0` or `@<sha>` to the source.
 
 ### Fireworks (Nexus)
 
-Uses the API key stored by the Nexus CLI in the OS keychain and filters Pi's built-in Fireworks catalog to the models the account can actually call (preemptible `-spot` routers are dropped). Requires the `nexus` launcher at `~/.local/bin/nexus`; without it the extension leaves Pi's built-in `FIREWORKS_API_KEY` setup alone. It reads the key through Nexus's lean `nexus-key-export.mjs` helper when present, avoiding the full CLI's startup and update check inside Pi's 10-second key-lookup timeout.
+Uses the API key stored by the Nexus CLI in the OS keychain and filters Pi's built-in Fireworks catalog to the models the account can actually call (preemptible `-spot` routers are dropped). Public resource ids are shown and sent as short Nexus slugs (for example `deepseek-v4p1-flash` instead of `accounts/fireworks/models/deepseek-v4p1-flash`). Requires the `nexus` launcher at `~/.local/bin/nexus`; without it the extension leaves Pi's built-in `FIREWORKS_API_KEY` setup alone. It reads the key through Nexus's lean `nexus-key-export.mjs` helper when present, avoiding the full CLI's startup and update check inside Pi's 10-second key-lookup timeout.
 
 The key is a 7-day SSO key. A session-start warning appears when it is within 48 hours of expiry; run `nexus login` to renew.
 

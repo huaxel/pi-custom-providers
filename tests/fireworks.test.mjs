@@ -145,6 +145,7 @@ process.stdout.write("fw_fixture " + args[1]);
       },
     });
     assert.equal(registered.id, "fireworks");
+    assert.equal(registered.config.name, "Nexus");
     assert.equal(registered.config.apiKey, fireworks.nexusKeyCommand(tmp));
     assert.equal(typeof registered.config.refreshModels, "function", "trims the catalog");
 
@@ -192,6 +193,54 @@ process.stdout.write("fw_fixture " + args[1]);
     "accounts/fireworks/routers/glm-latest",
   ]);
   assert.deepEqual(kept[0], stored[0], "metadata passes through untouched");
+
+  // --- short ids for the picker -------------------------------------------
+  assert.equal(
+    fireworks.shortModelId("accounts/fireworks/models/deepseek-v4p1-flash"),
+    "deepseek-v4p1-flash",
+  );
+  assert.equal(fireworks.shortModelId("accounts/fireworks/routers/kimi-latest"), "kimi-latest");
+  assert.equal(fireworks.shortModelId("accounts/fireworks/models/foo[1m]"), "foo[1m]");
+  assert.equal(fireworks.shortModelId("accounts/acme/deployments/dep-1"), "accounts/acme/deployments/dep-1");
+  assert.equal(fireworks.shortModelId("already-short"), "already-short");
+
+  const shortened = fireworks.shortPickerModels(stored);
+  assert.deepEqual(shortened.map((m) => m.id), ["glm-5p3", "glm-latest", "glm-5p3-spot"]);
+  assert.deepEqual(shortened[0], { ...stored[0], id: "glm-5p3" }, "other fields survive the rename");
+
+  // refreshModels returns the account's models with short ids. Use a private
+  // home so the real Nexus install on this machine cannot influence the test.
+  const fakeHome = join(tmp, "refresh-home");
+  const fakeBin = join(fakeHome, ".local", "bin");
+  fs.mkdirSync(fakeBin, { recursive: true });
+  fs.writeFileSync(
+    join(fakeBin, "nexus"),
+    `#!/bin/sh\necho '${JSON.stringify(catalog)}'\n`,
+    { mode: 0o755 },
+  );
+  const previousHomeForRefresh = process.env.HOME;
+  process.env.HOME = fakeHome;
+  try {
+    fireworks.resetCatalogCache();
+    const pickerRegistered = {};
+    fireworks.default({
+      registerProvider(id, config) {
+        pickerRegistered.id = id;
+        pickerRegistered.config = config;
+      },
+      on() {},
+    });
+    const refreshed = await pickerRegistered.config.refreshModels({
+      stored: { models: stored },
+      allowNetwork: false,
+      signal: new AbortController().signal,
+      publish: async () => true,
+    });
+    assert.deepEqual(refreshed.map((m) => m.id), ["glm-5p3", "glm-latest"]);
+  } finally {
+    process.env.HOME = previousHomeForRefresh;
+    fireworks.resetCatalogCache();
+  }
 
   // --- reading the catalog from the CLI -----------------------------------
   fireworks.resetCatalogCache();

@@ -530,3 +530,77 @@ test("a refresh keeps the override and reports an id the fresh catalog dropped",
     }
   }
 });
+
+test("startup never waits on the network; refreshModels discovers the live catalog", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "opendesign-nonblocking-"));
+  const previous = {
+    key: process.env.OPENDESIGN_API_KEY,
+    model: process.env.OPENDESIGN_MODEL,
+    cache: process.env.OPENDESIGN_MODELS_CACHE,
+    agent: process.env.PI_CODING_AGENT_DIR,
+  };
+  process.env.PI_CODING_AGENT_DIR = dir;
+  process.env.OPENDESIGN_API_KEY = "sk-live";
+  delete process.env.OPENDESIGN_MODEL;
+  process.env.OPENDESIGN_MODELS_CACHE = join(dir, "models.json");
+  const realFetch = globalThis.fetch;
+  let fetches = 0;
+  globalThis.fetch = (async () => {
+    fetches += 1;
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: [
+          {
+            id: "live-only-model",
+            context_length: 200_000,
+            max_completion_tokens: 8_000,
+            architecture: { input_modalities: ["text"], output_modalities: ["text"] },
+          },
+        ],
+      }),
+    };
+  }) as unknown as typeof fetch;
+  try {
+    const { pi, providers } = fakePi();
+    await opendesign(pi as never);
+    assert.equal(fetches, 0, "startup must register from cache/fallback without a fetch");
+    assert.equal(providers.length, 1);
+    const initial = providers[0]?.config.models as Array<{ id: string }>;
+    assert.equal(initial.length, ROUTER_MODELS.length);
+
+    const refreshModels = providers[0]?.config.refreshModels as (context: unknown) => Promise<Array<{ id: string }>>;
+    assert.equal(typeof refreshModels, "function");
+
+    // Pi's offline restore phase must not touch the network either.
+    const offline = await refreshModels({
+      allowNetwork: false,
+      signal: new AbortController().signal,
+      publish: async () => true,
+    });
+    assert.equal(fetches, 0);
+    assert.equal(offline.length, ROUTER_MODELS.length);
+
+    const live = await refreshModels({
+      allowNetwork: true,
+      credential: { type: "oauth", access: "sk-live", refresh: "sk-live", expires: 1 },
+      signal: new AbortController().signal,
+      publish: async () => true,
+    });
+    assert.equal(fetches, 1);
+    assert.deepEqual(live.map((model) => model.id), ["live-only-model"]);
+  } finally {
+    globalThis.fetch = realFetch;
+    rmSync(dir, { recursive: true, force: true });
+    for (const [name, value] of [
+      ["OPENDESIGN_API_KEY", previous.key],
+      ["OPENDESIGN_MODEL", previous.model],
+      ["OPENDESIGN_MODELS_CACHE", previous.cache],
+      ["PI_CODING_AGENT_DIR", previous.agent],
+    ] as const) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+});

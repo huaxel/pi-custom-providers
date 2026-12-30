@@ -172,6 +172,32 @@ export function keepOfferedModels<T extends { id: string }>(stored: readonly T[]
 }
 
 /**
+ * Short model reference for the picker and for Nexus/Fireworks requests.
+ *
+ * Public resource ids (`accounts/fireworks/models/<name>` and
+ * `accounts/fireworks/routers/<name>`) collapse to `<name>`, the same spelling
+ * Nexus's own harnesses send to the inference gateway. Deployments and other
+ * resource ids keep their full path. A Claude Code `[1m]` suffix is preserved.
+ */
+export function shortModelId(id: string): string {
+  const match = /^accounts\/fireworks\/(?:models|routers)\/([^/]+?)(\[1m\])?$/i.exec(id);
+  return match ? `${match[1]}${match[2] ?? ""}` : id;
+}
+
+/** Rename stored models to short ids for display, dropping any collision. */
+export function shortPickerModels<T extends { id: string }>(models: readonly T[]): T[] {
+  const seen = new Set<string>();
+  const result: T[] = [];
+  for (const model of models) {
+    const id = shortModelId(model.id);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    result.push(id === model.id ? model : { ...model, id });
+  }
+  return result;
+}
+
+/**
  * `expiresAt` of the key Nexus minted on this machine, from its own state file.
  * Undefined when Nexus never wrote one, or when the file is unreadable or
  * shaped differently than expected.
@@ -206,6 +232,9 @@ export default function fireworksProvider(pi: ExtensionAPI): void {
   const apiKey = nexusKeyCommand();
   if (!apiKey) return;
   pi.registerProvider(FIREWORKS_PROVIDER, {
+    // The built-in provider is "Fireworks"; this extension routes through Nexus,
+    // so keep the displayed provider name short and unambiguous.
+    name: "Nexus",
     apiKey,
     refreshModels: (context) => {
       const stored = context.stored?.models ?? [];
@@ -213,7 +242,9 @@ export default function fireworksProvider(pi: ExtensionAPI): void {
       const offered = nexusCatalogIds();
       // Without a catalog there is nothing to filter on, so leave Pi's list as is.
       const models = offered ? keepOfferedModels(stored, offered) : stored;
-      return Promise.resolve(models as unknown as ProviderModelConfig[]);
+      // Pi's built-in rows carry full resource paths; Nexus accepts the short
+      // slug and the picker reads far better with it.
+      return Promise.resolve(shortPickerModels(models) as unknown as ProviderModelConfig[]);
     },
   });
 
