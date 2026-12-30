@@ -1,0 +1,87 @@
+# @juanbenjumea/pi-custom-providers
+
+Custom model providers for [Pi](https://pi.dev): Fireworks (Nexus), Tarka, RouterPlus, OpenDesign, and Directionally Local (`dl`), plus OpenDesign and RouterPlus usage bars for the dynamic footer.
+
+## Install
+
+From GitHub:
+
+```bash
+pi install git:github.com/huaxel/pi-custom-providers
+```
+
+Or try it for one invocation without changing settings:
+
+```bash
+pi -e git:github.com/huaxel/pi-custom-providers
+```
+
+To pin a tag or commit, append `@v0.1.0` or `@<sha>` to the source.
+
+## Providers
+
+### Fireworks (Nexus)
+
+Uses the API key stored by the Nexus CLI in the OS keychain and filters Pi's built-in Fireworks catalog to the models the account can actually call (preemptible `-spot` routers are dropped). Requires the `nexus` launcher at `~/.local/bin/nexus`; without it the extension leaves Pi's built-in `FIREWORKS_API_KEY` setup alone.
+
+The key is a 7-day SSO key. A session-start warning appears when it is within 48 hours of expiry; run `nexus login` to renew.
+
+### Tarka
+
+Registers the Tarka OpenAI-compatible endpoint (`https://tarka.rest/v1`) and its tool-capable chat catalog. Store the dedicated inference key in Pi's `auth.json` under `tarka` (for example `tarka keys create --label pi-extension --scope inference`).
+
+- Adds bounded retries for transient 429/5xx responses, honoring `Retry-After`.
+- Uses a seat key (`TARKA_PLAN_KEY` or the `tarka-seat` entry in `auth.json`) for `deepseek-v4.1-flash` when present, never falling back to pay-as-you-go for that model.
+- Normalizes replayed assistant reasoning to `reasoning_content`.
+
+### RouterPlus
+
+Registers `https://api.routerplus.com/v1` as `routerplus`. Authenticate with `ROUTERPLUS_API_KEY` (or `/login routerplus`). The catalog comes from RouterPlus's public model metadata and `GET /v1/models`; a fallback model is registered immediately and discovery refreshes in the background.
+
+Optional environment variables:
+
+- `ROUTERPLUS_BASE_URL`: override the endpoint.
+
+Commands: `/routerplus-usage` shows balance, pass usage, and rate limits. The dynamic footer gets a RouterPlus usage bar when installed.
+
+### OpenDesign
+
+Registers `https://amr-link.open-design.ai/v1` as `opendesign` with live catalog discovery from `GET /v1/models`, a last-good snapshot cache, and the generated catalog as an offline fallback. Authenticate with `/login opendesign` (validates the pasted key) or `OPENDESIGN_API_KEY`.
+
+Environment variables:
+
+- `OPENDESIGN_API_KEY`: API key for inference and discovery.
+- `OPENDESIGN_MODEL`: pin one model id instead of registering the catalog.
+- `OPENDESIGN_BASE_URL`: override the router base URL.
+- `OPENDESIGN_MODELS_CACHE`: override the catalog snapshot path.
+- `OPENDESIGN_CATALOG_TIMEOUT_MS`: discovery timeout, 500-30000 ms (default 5000).
+- `OPENDESIGN_DISABLE`: set to `1` to skip registration.
+- `OPENDESIGN_VISION_MODELS`: comma- or space-separated ids to treat as image-capable.
+
+Commands: `/opendesign-refresh` reloads the catalog; `/opendesign-usage` shows the 5h and 7d quota windows (needs a dashboard cookie from `quota-sessions.json` or `OPENDESIGN_SESSION_COOKIE`).
+
+### Directionally Local (`dl`)
+
+Registers the models the `dl` plan key may call under `dl/<model id>`. Reads the key saved by `dl login` at `${XDG_CONFIG_HOME:-~/.config}/directionallylocal/dl-key.json`, or `DL_API_KEY` and optional `DL_BASE_URL`.
+
+When another provider returns 402 or 429, the extension can switch the session to `dl`'s default model and continue the turn once, unless `dl`'s weekly budget is exhausted.
+
+Commands: `/dl-relogin` reloads the key after `dl login`; `/dl-usage` shows the remaining weekly budget.
+
+## Usage bars
+
+The OpenDesign and RouterPlus usage bars register their fetchers in the copy of `@juanbenjumea/pi-provider-usage-fetcher` that `@juanbenjumea/pi-dynamic-footer` loads, when that package is installed. Without the footer they only provide the slash commands above.
+
+## Development
+
+```bash
+npm ci
+npm run typecheck
+npm test
+```
+
+Refresh the generated OpenDesign fallback catalog:
+
+```bash
+npm run refresh-models
+```
