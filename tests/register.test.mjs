@@ -146,7 +146,7 @@ await runTests(
       assert.equal(handlers.size, 0);
     },
 
-    "hooks receive the runtime": async () => {
+    "hooks receive the runtime and beforeProviderRequest returns its result": async () => {
       const { pi, providers, handlers } = fakePi();
       const seen = [];
       await registerProviderSpec(
@@ -164,6 +164,10 @@ await runTests(
             afterProviderResponse: (event, ctx, runtime) => {
               seen.push({ hook: "after", status: event.status, spec: runtime.spec.id });
             },
+            beforeProviderRequest: (event, ctx, runtime) => {
+              seen.push({ hook: "before", payload: event.payload, spec: runtime.spec.id });
+              return { rewritten: true };
+            },
           },
         }),
         {},
@@ -171,9 +175,11 @@ await runTests(
       assert.equal(providers.length, 1);
       await handlers.get("session_start")[0]({}, { ui: { notify: () => {} } });
       await handlers.get("after_provider_response")[0]({ status: 200, headers: {} }, {});
+      const rewritten = handlers.get("before_provider_request")[0]({ payload: { a: 1 } }, {});
+      assert.deepEqual(rewritten, { rewritten: true });
       assert.deepEqual(
         seen.map((entry) => entry.hook),
-        ["sessionStart", "after"],
+        ["sessionStart", "after", "before"],
       );
       assert.ok(seen.every((entry) => entry.spec === "hooked"));
     },

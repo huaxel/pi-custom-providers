@@ -84,6 +84,10 @@ Registers `https://api.synthetic.new/openai/v1` with discovery from `GET /openai
 
 Registers the Umans Code gateway (`https://api.code.umans.ai`, override with `UMANS_BASE_URL`) over the Anthropic Messages API. Discovery reads the public `GET /v1/models/info` catalog (limits, vision support including `via-handoff`, reasoning effort levels) and maps them onto Pi's `thinkingLevelMap` and adaptive-thinking compat (`forceAdaptiveThinking`, `allowEmptySignature`); a static catalog from the public model list keeps the provider usable when discovery is unreachable. Authenticate with `/login umans` or `UMANS_API_KEY`. `UMANS_BUDGET_THINKING=1` opts out of adaptive thinking; `UMANS_DISABLE=1` skips registration. Usage comes from the fetcher's `umans` adapter.
 
+### Cline and ClinePass (`cline`, `cline-pass`)
+
+Both use `https://api.cline.bot/api/v1` with WorkOS device-code OAuth: `/login cline` or `/login cline-pass` opens the WorkOS device flow, registers the tokens with Cline, and refreshes them automatically (`Authorization: Bearer workos:…`, `X-CLIENT-TYPE: pi`). Catalogs come from `GET /api/v1/ai/cline/recommended-models` (`recommended` + `free`) merged with models.dev enrichment (active OpenRouter tool models plus Vercel `zai/*`, cached under the user cache dir for 3 hours) for `cline`, and from `clinePass` merged over a bundled fallback catalog for `cline-pass`. `CLINE_API_KEY` works as an environment fallback. Claude models, and Qwen models with advertised cache pricing, get Anthropic-style prompt-cache compatibility; a `before_provider_request` hook moves Pi's cache markers onto one breakpoint Cline accepts. `/login cline` lets you pick personal or an organization (with credit balances); `/cline-org` switches the active account later. The `cline-pass` usage bar comes from the fetcher's `cline-pass` adapter.
+
 ### Gateway relays
 
 Self-hosted OpenAI-compatible gateways register only when their base URL is configured, and discover models from the gateway itself:

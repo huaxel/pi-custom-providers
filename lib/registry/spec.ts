@@ -114,6 +114,11 @@ export interface ProviderHooks {
     ctx: ExtensionContext,
     runtime: ProviderRuntime,
   ): void | Promise<void>;
+  beforeProviderRequest?(
+    event: BeforeProviderRequestEvent,
+    ctx: ExtensionContext,
+    runtime: ProviderRuntime,
+  ): unknown;
   agentBeforeSettle?(
     event: AgentBeforeSettleEvent,
     ctx: ExtensionContext,

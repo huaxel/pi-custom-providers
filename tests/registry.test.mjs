@@ -51,6 +51,8 @@ await runTests(
       assert.equal(litellm?.usage?.provider, "litellm");
       const ids = specs.map((spec) => spec.id).sort();
       assert.deepEqual(ids, [
+        "cline",
+        "cline-pass",
         "cliproxyapi",
         "command-code",
         "dl",
@@ -206,9 +208,11 @@ await runTests(
           PI_CODING_AGENT_DIR: dir,
         });
         // tarka uses a stored credential; routerplus/opendesign/openference/
-        // synthetic/umans use env configs; command-code registers so /login works.
+        // synthetic use env configs; command-code registers so /login works.
         // fireworks (no Nexus), dl (no key), and the env-gated relays skip.
         assert.deepEqual(registered.sort(), [
+          "cline",
+          "cline-pass",
           "command-code",
           "opendesign",
           "openference",
@@ -220,6 +224,8 @@ await runTests(
         assert.deepEqual(
           providers.map((provider) => provider.id).sort(),
           [
+            "cline",
+            "cline-pass",
             "command-code",
             "opendesign",
             "openference",

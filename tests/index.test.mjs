@@ -42,6 +42,8 @@ try {
 
   const names = providers.map((provider) => provider.name).sort();
   assert.deepEqual(names, [
+    "cline",
+    "cline-pass",
     "command-code",
     "opendesign",
     "openference",

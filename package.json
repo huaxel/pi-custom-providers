@@ -1,12 +1,16 @@
 {
   "name": "@juanbenjumea/pi-custom-providers",
   "version": "0.1.0",
-  "description": "ProviderSpec catalog for Pi: Fireworks (Nexus), Tarka, RouterPlus, OpenDesign, and dl, registered by one runtime with usage adapters from @juanbenjumea/pi-provider-usage-fetcher.",
+  "description": "ProviderSpec catalog for Pi: Fireworks (Nexus), Tarka, RouterPlus, OpenDesign, dl, gateway relays, Command Code, Openference, Synthetic, Umans, and Cline, registered by one runtime with usage adapters from @juanbenjumea/pi-provider-usage-fetcher.",
   "type": "module",
   "license": "MIT",
   "author": "Juan Benjumea",
   "keywords": [
+    "pi-package",
+    "pi-extension",
+    "provider",
     "fireworks",
+    "nexus",
     "tarka",
     "routerplus",
     "opendesign",
@@ -17,7 +21,9 @@
     "command-code",
     "openference",
     "synthetic",
-    "umans"
+    "umans",
+    "cline",
+    "cline-pass"
   ],
   "engines": {
     "node": ">=22.18.0"

@@ -7,6 +7,7 @@
  */
 import type { ProviderSpec } from "../lib/registry/spec.ts";
 import { createCliProxyApiSpec } from "./cliproxyapi.ts";
+import { createClineSpecs } from "./cline.ts";
 import { createCommandCodeSpec } from "./command-code.ts";
 import { createDlSpec } from "./dl.ts";
 import { createFireworksSpec } from "./fireworks.ts";
@@ -30,6 +31,7 @@ export function providerSpecs(): ProviderSpec[] {
     createLiteLlmSpec(),
     createCliProxyApiSpec(),
     createOpenAICompatibleSpec(),
+    ...createClineSpecs(),
     createCommandCodeSpec(),
     createOpenferenceSpec(),
     createSyntheticSpec(),
@@ -38,6 +40,7 @@ export function providerSpecs(): ProviderSpec[] {
 }
 
 export { createCliProxyApiSpec, CLIPROXYAPI_PROVIDER } from "./cliproxyapi.ts";
+export { createClinePassSpec, createClineSpec, createClineSpecs, CLINE_PASS_PROVIDER, CLINE_PROVIDER } from "./cline.ts";
 export { createCommandCodeSpec, COMMAND_CODE_PROVIDER } from "./command-code.ts";
 export {
   createDlExtension,

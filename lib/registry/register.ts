@@ -138,6 +138,10 @@ export async function registerProviderSpec(
         await hook(event, ctx, runtime);
       });
     }
+    if (spec.hooks?.beforeProviderRequest) {
+      const hook = spec.hooks.beforeProviderRequest;
+      pi.on("before_provider_request", (event, ctx) => hook(event, ctx, runtime) as never);
+    }
     if (spec.hooks?.agentBeforeSettle) {
       const hook = spec.hooks.agentBeforeSettle;
       pi.on("agent_before_settle", (event, ctx) => hook(event, ctx, runtime) as never);
