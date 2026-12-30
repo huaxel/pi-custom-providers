@@ -82,6 +82,24 @@ LiteLLM's usage bar reads the key budget from `GET {proxy}/key/info` (`spend` / 
 
 `openai-compatible` covers NewAPI, OneAPI, Ollama, vLLM, llama.cpp, and plain reverse proxies. Discovered models stay conservative (text-only, no reasoning, zero cost) unless the gateway reports otherwise.
 
+## Provider doctor
+
+`/provider-doctor` probes registered providers without spending tokens: credential status, chat catalog size, compatibility flags, and a `GET {baseUrl}/models` reachability check with the resolved key. It never calls a chat completion.
+
+```bash
+/provider-doctor                 # providers with configured credentials
+/provider-doctor opendesign      # focus by id or alias
+/provider-doctor --all           # every registered provider
+/provider-doctor --usage         # also call each provider's usage adapter
+/provider-doctor --deep          # also send a tiny completion (maxTokens 16) through Pi
+/provider-doctor --refresh       # also run the provider's catalog refreshModels hook
+/provider-doctor --json          # machine-readable report for scripts
+```
+
+`--refresh` exercises the registered `refreshModels` hook with network access forced and reports how many models came back (or the error). `--deep` is the only probe that spends tokens: it asks the first chat model to reply `OK` through `modelRegistry.complete` and reports the reply or the provider error with latency. The default probe never calls a chat completion.
+
+Each row reports auth (`ok (environment)`, `not configured`, `error: …`), catalog, endpoint (`ok (42ms, 12 listed)`, `HTTP 401 (18ms)`, `unreachable: …`), and the first chat model's compat summary (`reasoning, maxTokens=max_tokens, no-developer-role`).
+
 ## Usage bars
 
 Usage adapters are not implemented in this package. Each provider spec names its adapter in `@juanbenjumea/pi-provider-usage-fetcher`'s `PROVIDER_FETCHERS` registry (and any aliases in `PROVIDER_MAP`), which is the same registry `@juanbenjumea/pi-dynamic-footer` reads. RouterPlus and OpenDesign already ship there, so the footer gets their bars without runtime patching; `/routerplus-usage` and `/opendesign-usage` are generated from the same specs.

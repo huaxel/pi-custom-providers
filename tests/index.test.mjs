@@ -51,6 +51,7 @@ try {
   assert.ok(commands.includes("routerplus-usage"));
   assert.ok(commands.includes("dl-relogin"));
   assert.ok(commands.includes("dl-usage"));
+  assert.ok(commands.includes("provider-doctor"));
   console.log("custom-providers entry point: ok");
 } finally {
   for (const [key, value] of Object.entries(saved)) {
