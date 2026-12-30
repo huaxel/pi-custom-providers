@@ -128,6 +128,7 @@ export interface ProviderSpec {
   baseUrl?: string | ((env: NodeJS.ProcessEnv, credential: DynamicCredential | undefined) => string);
   api?: ProviderConfig["api"];
   headers?: Record<string, string>;
+  authHeader?: boolean;
   credential: ProviderCredential;
   oauth?: ProviderConfig["oauth"];
   streamSimple?: ProviderConfig["streamSimple"];

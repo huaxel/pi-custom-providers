@@ -16,7 +16,8 @@
     "openai-compatible",
     "command-code",
     "openference",
-    "synthetic"
+    "synthetic",
+    "umans"
   ],
   "engines": {
     "node": ">=22.18.0"

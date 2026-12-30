@@ -102,6 +102,7 @@ export async function registerProviderSpec(
         ...(resolvedApiKey !== undefined ? { apiKey: resolvedApiKey } : {}),
         ...(spec.api ? { api: spec.api } : {}),
         ...(spec.headers ? { headers: spec.headers } : {}),
+        ...(spec.authHeader !== undefined ? { authHeader: spec.authHeader } : {}),
         ...(models ? { models: models.map(model) } : {}),
         ...(spec.oauth ? { oauth: spec.oauth } : {}),
         ...(spec.streamSimple ? { streamSimple: spec.streamSimple } : {}),

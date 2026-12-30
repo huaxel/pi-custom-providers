@@ -80,6 +80,10 @@ Registers `https://api.openference.com/v1` with discovery from `GET /v1/models` 
 
 Registers `https://api.synthetic.new/openai/v1` with discovery from `GET /openai/v1/models` (modalities, limits, per-million prices). Authenticate with `/login synthetic` or `SYNTHETIC_API_KEY`. Usage comes from the fetcher's `synthetic` adapter.
 
+### Umans (`umans`)
+
+Registers the Umans Code gateway (`https://api.code.umans.ai`, override with `UMANS_BASE_URL`) over the Anthropic Messages API. Discovery reads the public `GET /v1/models/info` catalog (limits, vision support including `via-handoff`, reasoning effort levels) and maps them onto Pi's `thinkingLevelMap` and adaptive-thinking compat (`forceAdaptiveThinking`, `allowEmptySignature`); a static catalog from the public model list keeps the provider usable when discovery is unreachable. Authenticate with `/login umans` or `UMANS_API_KEY`. `UMANS_BUDGET_THINKING=1` opts out of adaptive thinking; `UMANS_DISABLE=1` skips registration. Usage comes from the fetcher's `umans` adapter.
+
 ### Gateway relays
 
 Self-hosted OpenAI-compatible gateways register only when their base URL is configured, and discover models from the gateway itself:

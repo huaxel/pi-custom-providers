@@ -48,6 +48,7 @@ try {
     "routerplus",
     "synthetic",
     "tarka",
+    "umans",
   ]);
   assert.ok(commands.includes("opendesign-refresh"));
   assert.ok(commands.includes("opendesign-usage"));

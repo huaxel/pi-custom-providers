@@ -62,6 +62,7 @@ await runTests(
         "routerplus",
         "synthetic",
         "tarka",
+        "umans",
       ]);
     },
 
@@ -205,7 +206,7 @@ await runTests(
           PI_CODING_AGENT_DIR: dir,
         });
         // tarka uses a stored credential; routerplus/opendesign/openference/
-        // synthetic use env configs; command-code registers so /login works.
+        // synthetic/umans use env configs; command-code registers so /login works.
         // fireworks (no Nexus), dl (no key), and the env-gated relays skip.
         assert.deepEqual(registered.sort(), [
           "command-code",
@@ -214,6 +215,7 @@ await runTests(
           "routerplus",
           "synthetic",
           "tarka",
+          "umans",
         ]);
         assert.deepEqual(
           providers.map((provider) => provider.id).sort(),
@@ -224,6 +226,7 @@ await runTests(
             "routerplus",
             "synthetic",
             "tarka",
+            "umans",
           ],
         );
       } finally {

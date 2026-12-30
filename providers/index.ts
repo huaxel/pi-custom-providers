@@ -17,6 +17,7 @@ import { createOpenferenceSpec } from "./openference.ts";
 import { createRouterPlusSpec } from "./routerplus.ts";
 import { createSyntheticSpec } from "./synthetic.ts";
 import { createTarkaSpec } from "./tarka.ts";
+import { createUmansSpec } from "./umans.ts";
 
 /** Fresh specs, so environment and sign-in state are read at registration time. */
 export function providerSpecs(): ProviderSpec[] {
@@ -32,6 +33,7 @@ export function providerSpecs(): ProviderSpec[] {
     createCommandCodeSpec(),
     createOpenferenceSpec(),
     createSyntheticSpec(),
+    createUmansSpec(),
   ];
 }
 
@@ -49,3 +51,4 @@ export { createOpenferenceSpec, OPENFERENCE_PROVIDER } from "./openference.ts";
 export { createRouterPlusExtension, createRouterPlusSpec } from "./routerplus.ts";
 export { createSyntheticSpec, SYNTHETIC_PROVIDER } from "./synthetic.ts";
 export { createTarkaSpec, default as tarkaProvider } from "./tarka.ts";
+export { createUmansSpec, default as umansProvider, UMANS_PROVIDER } from "./umans.ts";
