@@ -52,12 +52,15 @@ await runTests(
       const ids = specs.map((spec) => spec.id).sort();
       assert.deepEqual(ids, [
         "cliproxyapi",
+        "command-code",
         "dl",
         "fireworks",
         "litellm",
         "openai-compatible",
         "opendesign",
+        "openference",
         "routerplus",
+        "synthetic",
         "tarka",
       ]);
     },
@@ -201,18 +204,25 @@ await runTests(
           XDG_CONFIG_HOME: dir,
           PI_CODING_AGENT_DIR: dir,
         });
-        // tarka uses a stored credential; routerplus/opendesign use env configs.
+        // tarka uses a stored credential; routerplus/opendesign/openference/
+        // synthetic use env configs; command-code registers so /login works.
         // fireworks (no Nexus), dl (no key), and the env-gated relays skip.
         assert.deepEqual(registered.sort(), [
+          "command-code",
           "opendesign",
+          "openference",
           "routerplus",
+          "synthetic",
           "tarka",
         ]);
         assert.deepEqual(
           providers.map((provider) => provider.id).sort(),
           [
+            "command-code",
             "opendesign",
+            "openference",
             "routerplus",
+            "synthetic",
             "tarka",
           ],
         );

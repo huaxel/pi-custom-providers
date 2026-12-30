@@ -13,7 +13,10 @@
     "dl",
     "litellm",
     "cliproxyapi",
-    "openai-compatible"
+    "openai-compatible",
+    "command-code",
+    "openference",
+    "synthetic"
   ],
   "engines": {
     "node": ">=22.18.0"

@@ -42,8 +42,11 @@ try {
 
   const names = providers.map((provider) => provider.name).sort();
   assert.deepEqual(names, [
+    "command-code",
     "opendesign",
+    "openference",
     "routerplus",
+    "synthetic",
     "tarka",
   ]);
   assert.ok(commands.includes("opendesign-refresh"));

@@ -7,12 +7,15 @@
  */
 import type { ProviderSpec } from "../lib/registry/spec.ts";
 import { createCliProxyApiSpec } from "./cliproxyapi.ts";
+import { createCommandCodeSpec } from "./command-code.ts";
 import { createDlSpec } from "./dl.ts";
 import { createFireworksSpec } from "./fireworks.ts";
 import { createLiteLlmSpec } from "./litellm.ts";
 import { createOpenAICompatibleSpec } from "./openai-compatible.ts";
 import { createOpenDesignSpec } from "./opendesign.ts";
+import { createOpenferenceSpec } from "./openference.ts";
 import { createRouterPlusSpec } from "./routerplus.ts";
+import { createSyntheticSpec } from "./synthetic.ts";
 import { createTarkaSpec } from "./tarka.ts";
 
 /** Fresh specs, so environment and sign-in state are read at registration time. */
@@ -26,10 +29,14 @@ export function providerSpecs(): ProviderSpec[] {
     createLiteLlmSpec(),
     createCliProxyApiSpec(),
     createOpenAICompatibleSpec(),
+    createCommandCodeSpec(),
+    createOpenferenceSpec(),
+    createSyntheticSpec(),
   ];
 }
 
 export { createCliProxyApiSpec, CLIPROXYAPI_PROVIDER } from "./cliproxyapi.ts";
+export { createCommandCodeSpec, COMMAND_CODE_PROVIDER } from "./command-code.ts";
 export {
   createDlExtension,
   createDlSpec,
@@ -38,5 +45,7 @@ export { createFireworksSpec, default as fireworksProvider } from "./fireworks.t
 export { createLiteLlmSpec, LITELLM_PROVIDER } from "./litellm.ts";
 export { createOpenAICompatibleSpec, OPENAI_COMPATIBLE_PROVIDER } from "./openai-compatible.ts";
 export { createOpenDesignSpec, default as opendesignProvider } from "./opendesign.ts";
+export { createOpenferenceSpec, OPENFERENCE_PROVIDER } from "./openference.ts";
 export { createRouterPlusExtension, createRouterPlusSpec } from "./routerplus.ts";
+export { createSyntheticSpec, SYNTHETIC_PROVIDER } from "./synthetic.ts";
 export { createTarkaSpec, default as tarkaProvider } from "./tarka.ts";

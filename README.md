@@ -68,6 +68,18 @@ When another provider returns 402 or 429, the extension can switch the session t
 
 Commands: `/dl-relogin` reloads the key after `dl login`; `/dl-usage` shows the remaining weekly budget.
 
+### Command Code (`command-code`)
+
+Registers Command Code with live discovery from `GET https://api.commandcode.ai/provider/v1/models` and pins each model to the route it supports: Claude on Anthropic Messages, GPT on OpenAI Responses, everything else on OpenAI Chat Completions (with `supportsDeveloperRole: false` and `max_tokens`). Authenticate with `/login command-code`, `CMD_API_KEY`, or `COMMAND_CODE_API_KEY`. `CMD_ZDR=1` adds the zero-data-retention header; `CMD_MODELS_URL` overrides discovery. The usage bar comes from the shared fetcher's `commandcode` adapter.
+
+### Openference (`openference`)
+
+Registers `https://api.openference.com/v1` with discovery from `GET /v1/models` (context length, max output, reasoning efforts; no prices are published, so models report $0). Authenticate with `/login openference` or `OPENFERENCE_API_KEY`. Usage comes from the fetcher's `openference` adapter.
+
+### Synthetic (`synthetic`)
+
+Registers `https://api.synthetic.new/openai/v1` with discovery from `GET /openai/v1/models` (modalities, limits, per-million prices). Authenticate with `/login synthetic` or `SYNTHETIC_API_KEY`. Usage comes from the fetcher's `synthetic` adapter.
+
 ### Gateway relays
 
 Self-hosted OpenAI-compatible gateways register only when their base URL is configured, and discover models from the gateway itself:
