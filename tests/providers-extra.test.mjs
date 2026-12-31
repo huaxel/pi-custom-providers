@@ -1,9 +1,11 @@
 // Provider specs verified against upstream sources: Command Code (mixed routes),
-// Openference, and Synthetic. Each discovery payload is the shape the provider
+// Openference, Synthetic and opt-in gateways. Each discovery payload is the shape the provider
 // documents.
 import assert from "node:assert/strict";
 
+import { probeProvider } from "../lib/registry/doctor.ts";
 import { registerProviderSpec } from "../lib/registry/register.ts";
+import { providerSpecs } from "../providers/index.ts";
 import {
   COMMAND_CODE_BASE_URL,
   COMMAND_CODE_OPENAI_BASE_URL,
@@ -52,6 +54,56 @@ function jsonResponse(body, status = 200) {
 
 await runTests(
   {
+    "hosted gateways require their own opt-in and use only their provider's key": async () => {
+      const specs = providerSpecs();
+      const env = {
+        CHEAPER_INFERENCE_API_KEY: "paid-key",
+        FREEAI_API_KEY: "free-key",
+        OPENAI_API_KEY: "unrelated",
+        OPENAI_COMPATIBLE_BASE_URL: "https://unused.invalid",
+      };
+      for (const [id, flag, variable, baseUrl, modelId] of [
+        ["cheaper-inference", "PI_ENABLE_CHEAPER_INFERENCE", "CHEAPER_INFERENCE_API_KEY",
+          "https://api.cheaperinference.com/v1", "devstral-2-123b"],
+        ["freeai", "PI_ENABLE_FREEAI", "FREEAI_API_KEY",
+          "https://www.freeai.com/api/v1", "auto/coding:free"],
+      ]) {
+        const spec = specs.find((candidate) => candidate.id === id);
+        assert.ok(spec);
+        const { pi, providers } = fakePi();
+        assert.equal(await registerProviderSpec(pi, spec, env), false);
+        const enabled = { ...env, [flag]: "1" };
+        assert.equal(await registerProviderSpec(pi, spec, { ...enabled, [variable]: " " }), false);
+        assert.equal(await registerProviderSpec(pi, spec, enabled), true);
+        assert.equal(providers.length, 1);
+        const { config } = providers[0];
+        assert.equal(config.api, "openai-completions");
+        assert.equal(config.apiKey, `$${variable}`);
+        assert.equal(config.baseUrl, baseUrl);
+        assert.equal(config.refreshModels, undefined);
+        assert.deepEqual(config.models.map((model) => model.id), [modelId]);
+        const [model] = config.models;
+        assert.equal(model.compat.maxTokensField, "max_tokens");
+        assert.equal(model.compat.supportsUsageInStreaming, id === "cheaper-inference");
+        assert.equal(model.compat.supportsDeveloperRole, false);
+        assert.equal(model.compat.supportsStrictMode, false);
+        assert.equal(model.compat.supportsStore, false);
+        assert.equal(config.headers?.["x-ci-model-lock"], id === "cheaper-inference" ? "1" : undefined);
+
+        const requests = [];
+        await probeProvider({
+          id, name: config.name, auth: { configured: true }, models: config.models,
+          resolveAuth: async () => ({ ok: true, baseUrl: config.baseUrl, apiKey: env[config.apiKey.slice(1)] }),
+        }, {
+          fetch: async (url, init) => {
+            requests.push([url, init.headers.authorization]);
+            return jsonResponse({ data: [{ id: modelId }] });
+          },
+        });
+        assert.deepEqual(requests, [[`${baseUrl}/models`, `Bearer ${env[variable]}`]]);
+      }
+    },
+
     "Command Code routes each model to the API that serves it": async () => {
       const models = parseCommandCodeCatalog({
         data: [

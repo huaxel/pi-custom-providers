@@ -6,11 +6,13 @@
  * here — no extension plumbing.
  */
 import type { ProviderSpec } from "../lib/registry/spec.ts";
+import { createCheaperInferenceSpec } from "./cheaper-inference.ts";
 import { createCliProxyApiSpec } from "./cliproxyapi.ts";
 import { createClineSpecs } from "./cline.ts";
 import { createCommandCodeSpec } from "./command-code.ts";
 import { createDlSpec } from "./dl.ts";
 import { createFireworksSpec } from "./fireworks.ts";
+import { createFreeAISpec } from "./freeai.ts";
 import { createLiteLlmSpec } from "./litellm.ts";
 import { createOpenAICompatibleSpec } from "./openai-compatible.ts";
 import { createOpenDesignSpec } from "./opendesign.ts";
@@ -36,9 +38,12 @@ export function providerSpecs(): ProviderSpec[] {
     createOpenferenceSpec(),
     createSyntheticSpec(),
     createUmansSpec(),
+    createCheaperInferenceSpec(),
+    createFreeAISpec(),
   ];
 }
 
+export { createCheaperInferenceSpec, CHEAPER_INFERENCE_PROVIDER } from "./cheaper-inference.ts";
 export { createCliProxyApiSpec, CLIPROXYAPI_PROVIDER } from "./cliproxyapi.ts";
 export { createClinePassSpec, createClineSpec, createClineSpecs, CLINE_PASS_PROVIDER, CLINE_PROVIDER } from "./cline.ts";
 export { createCommandCodeSpec, COMMAND_CODE_PROVIDER } from "./command-code.ts";
@@ -47,6 +52,7 @@ export {
   createDlSpec,
 } from "./dl.ts";
 export { createFireworksSpec, default as fireworksProvider } from "./fireworks.ts";
+export { createFreeAISpec, FREEAI_PROVIDER } from "./freeai.ts";
 export { createLiteLlmSpec, LITELLM_PROVIDER } from "./litellm.ts";
 export { createOpenAICompatibleSpec, OPENAI_COMPATIBLE_PROVIDER } from "./openai-compatible.ts";
 export { createOpenDesignSpec, default as opendesignProvider } from "./opendesign.ts";

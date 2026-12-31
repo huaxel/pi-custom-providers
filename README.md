@@ -68,6 +68,20 @@ When another provider returns 402 or 429, the extension can switch the session t
 
 Commands: `/dl-relogin` reloads the key after `dl login`; `/dl-usage` shows the remaining weekly budget.
 
+### Cheaper Inference and FreeAI
+
+These text and tool-calling routes are disabled by default. Set both variables for the route you want before starting Pi. A provider key alone does not enable it. Pi may prefer a credential already stored under the same provider id.
+
+| Enable | API key variable | Select in Pi |
+|---|---|---|
+| `PI_ENABLE_CHEAPER_INFERENCE=1` | `CHEAPER_INFERENCE_API_KEY` | `/model cheaper-inference/devstral-2-123b` |
+| `PI_ENABLE_FREEAI=1` | `FREEAI_API_KEY` | `/model freeai/auto/coding:free` |
+
+- Cheaper Inference is paid. The adapter requests [model lock](https://www.cheaperinference.com/api-reference) for Devstral. Pi estimates costs from a [catalog snapshot](https://api.cheaperinference.com/public/models/devstral-2-123b). Actual charges can vary.
+- [FreeAI Auto Coding](https://www.freeai.com/docs) routes requests to available models. The spec sets a default output budget of 8,192 tokens. A backend may return less, and streaming usage can be missing. [Some upstream providers may train on inputs](https://www.freeai.com/privacy).
+
+Neither spec refreshes its catalog in the background. Once enabled, the models participate in Pi's normal model selection, including automatic selection. Check the active model before sending prompts, source code or tool output. The existing `dl` fallback can still apply on 402/429. Running `/provider-doctor` probes configured endpoints, and `--deep` sends a completion that may incur charges.
+
 ### Command Code (`command-code`)
 
 Registers Command Code with live discovery from `GET https://api.commandcode.ai/provider/v1/models` and pins each model to the route it supports: Claude on Anthropic Messages, GPT on OpenAI Responses, everything else on OpenAI Chat Completions (with `supportsDeveloperRole: false` and `max_tokens`). Authenticate with `/login command-code`, `CMD_API_KEY`, or `COMMAND_CODE_API_KEY`. `CMD_ZDR=1` adds the zero-data-retention header; `CMD_MODELS_URL` overrides discovery. The usage bar comes from the shared fetcher's `commandcode` adapter.
