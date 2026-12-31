@@ -11,6 +11,7 @@ import {
   FIREWORKS_PROVIDER,
   expiryWarning,
   keepOfferedModels,
+  loadStoredFireworksModels,
   nexusCatalogIds,
   nexusKeyCommand,
   readKeyExpiry,
@@ -20,10 +21,17 @@ import { registerProviderSpec } from "../lib/registry/register.ts";
 import { defineProvider, type ChatModelSpec, type ProviderSpec } from "../lib/registry/spec.ts";
 
 export function createFireworksSpec(): ProviderSpec {
+  // Register the stored catalog with short ids immediately; Pi's own refresh
+  // would otherwise leave the full resource ids visible for the first seconds
+  // of a session, making short-id pools skip this provider.
+  const stored = loadStoredFireworksModels() as Array<Record<string, unknown> & { id: string }> | undefined;
+  const offered = stored ? nexusCatalogIds() : undefined;
+  const startupModels = stored ? shortPickerModels(offered ? keepOfferedModels(stored, offered) : stored) : [];
   return defineProvider({
     id: FIREWORKS_PROVIDER,
     name: "Nexus",
     credential: { kind: "config", resolve: () => nexusKeyCommand() },
+    ...(startupModels.length > 0 ? { models: startupModels as unknown as ChatModelSpec[] } : {}),
     refreshModels: (context) => {
       const stored = context.stored?.models ?? [];
       if (stored.length === 0) return Promise.resolve([]);

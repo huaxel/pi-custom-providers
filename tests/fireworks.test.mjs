@@ -243,6 +243,44 @@ process.stdout.write("fw_fixture " + args[1]);
     fireworks.resetCatalogCache();
   }
 
+  // --- stored catalog gives short ids before the first refresh -------------
+  const storeDir = join(tmp, "agent-store");
+  fs.mkdirSync(storeDir, { recursive: true });
+  fs.writeFileSync(
+    join(storeDir, "models-store.json"),
+    JSON.stringify({ fireworks: { models: stored } }),
+  );
+  assert.deepEqual(
+    fireworks.loadStoredFireworksModels(storeDir)?.map((m) => m.id),
+    ["accounts/fireworks/models/glm-5p3", "accounts/fireworks/routers/glm-latest", "accounts/fireworks/routers/glm-5p3-spot"],
+  );
+  assert.equal(fireworks.loadStoredFireworksModels(join(tmp, "no-store")), undefined);
+
+  const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
+  process.env.PI_CODING_AGENT_DIR = storeDir;
+  process.env.HOME = fakeHome;
+  try {
+    fireworks.resetCatalogCache();
+    const startupRegistered = {};
+    fireworks.default({
+      registerProvider(id, config) {
+        startupRegistered.id = id;
+        startupRegistered.config = config;
+      },
+      on() {},
+    });
+    assert.deepEqual(
+      startupRegistered.config.models.map((m) => m.id),
+      ["glm-5p3", "glm-latest"],
+      "registers short ids immediately from the stored catalog",
+    );
+  } finally {
+    if (previousAgentDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
+    else process.env.PI_CODING_AGENT_DIR = previousAgentDir;
+    process.env.HOME = previousHomeForRefresh;
+    fireworks.resetCatalogCache();
+  }
+
   // --- reading the catalog from the CLI -----------------------------------
   fireworks.resetCatalogCache();
   const shimDir = join(tmp, "shim");

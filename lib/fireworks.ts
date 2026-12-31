@@ -164,6 +164,37 @@ export function nexusCatalogIds(
   return catalogCache ?? undefined;
 }
 
+/**
+ * Fireworks rows from Pi's persisted model catalog (`models-store.json`).
+ *
+ * Pi exposes that catalog to `refreshModels`, which runs only after its own
+ * startup catalog refresh; until then the provider lists the full public
+ * resource ids. Reading the stored rows at registration lets the extension
+ * register the short ids immediately, so a pool that names them does not see
+ * the model as missing for the first seconds of a session.
+ */
+export function loadStoredFireworksModels(agentDir: string = defaultAgentDir()): Array<Record<string, unknown>> | undefined {
+  try {
+    const raw = readFileSync(path.join(agentDir, "models-store.json"), "utf8");
+    const parsed: unknown = JSON.parse(raw);
+    const models = (parsed as { fireworks?: { models?: unknown } } | null)?.fireworks?.models;
+    if (!Array.isArray(models)) return undefined;
+    const rows = models.filter(
+      (row): row is Record<string, unknown> =>
+        typeof row === "object" && row !== null && typeof (row as { id?: unknown }).id === "string",
+    );
+    return rows.length > 0 ? rows : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function defaultAgentDir(): string {
+  const override = process.env.PI_CODING_AGENT_DIR?.trim();
+  if (override) return override.startsWith("~") ? path.join(os.homedir(), override.slice(1)) : override;
+  return path.join(os.homedir(), ".pi", "agent");
+}
+
 /** Drops stored models the account cannot call, keeping every other field as Pi shipped it. */
 export function keepOfferedModels<T extends { id: string }>(stored: readonly T[], offered: Set<string>): T[] {
   return stored.filter((model) => offered.has(model.id) || offered.has(model.id.split("/").at(-1) ?? ""));
