@@ -42,6 +42,8 @@ Optional environment variables:
 
 - `ROUTERPLUS_BASE_URL`: override the endpoint.
 
+Pass keys advertise only what they can call. The public catalog lists every model RouterPlus routes, but a Pass key (a `tm_vk_…` virtual key, `GET /v1/key` label containing "Pass") pays for a subset: any other model is admitted and then refused with `429 insufficient_quota`. When the key is a Pass, the discovered catalog is trimmed to the models `GET /v1/usage` shows billed to a pass, so `/model` stops offering uncallable entries. Coverage comes from that usage window, so a pass with no recent activity keeps the full catalog rather than guessing.
+
 Commands: `/routerplus-usage` shows balance, pass usage, and rate limits. The dynamic footer gets a RouterPlus usage bar when installed.
 
 ### OpenDesign

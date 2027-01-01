@@ -68,6 +68,41 @@ function positiveNumber(value: unknown, fallback: number): number {
   return parsed > 0 ? parsed : fallback;
 }
 
+/** GET /v1/key: the virtual key's label, e.g. "DeepSeek Pass". */
+export function parseKeyLabel(payload: unknown): string | undefined {
+  const label = (payload as { data?: { label?: unknown } } | null)?.data?.label;
+  return typeof label === "string" && label.trim() ? label.trim() : undefined;
+}
+
+/**
+ * A Pass key only pays for the models its pass covers; every other catalog
+ * model is admitted by the gateway and then refused with 429
+ * insufficient_quota, so advertising them only produces failures.
+ */
+export function isPassKeyLabel(label: string | undefined): boolean {
+  return typeof label === "string" && /pass/i.test(label);
+}
+
+/**
+ * Ids GET /v1/usage shows billed to a pass (a price_snapshot_id starting with
+ * "pass:"). Empty when the window holds no pass activity, which callers read
+ * as "coverage unknown" and fail open on.
+ */
+export function passBilledModelIds(usage: unknown): string[] {
+  const passBilled = new Set<string>();
+  const attempts = (usage as { recent_attempts?: unknown } | null)?.recent_attempts;
+  if (Array.isArray(attempts)) {
+    for (const entry of attempts) {
+      if (!entry || typeof entry !== "object") continue;
+      const attempt = entry as { model?: unknown; price_snapshot_id?: unknown };
+      if (typeof attempt.model !== "string") continue;
+      const price = attempt.price_snapshot_id;
+      if (typeof price === "string" && price.startsWith("pass:")) passBilled.add(attempt.model);
+    }
+  }
+  return [...passBilled];
+}
+
 /** Parse GET /v1/models architecture input modalities into Pi's text/image set. */
 export function parseInputModalities(payload: unknown): Map<string, RouterPlusInput[]> {
   const result = new Map<string, RouterPlusInput[]>();
