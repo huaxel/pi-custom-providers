@@ -51,12 +51,14 @@ await runTests(
       assert.equal(litellm?.usage?.provider, "litellm");
       const ids = specs.map((spec) => spec.id).sort();
       assert.deepEqual(ids, [
+        "cheaper-inference",
         "cline",
         "cline-pass",
         "cliproxyapi",
         "command-code",
         "dl",
         "fireworks",
+        "freeai",
         "litellm",
         "openai-compatible",
         "opendesign",

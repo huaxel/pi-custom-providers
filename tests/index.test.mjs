@@ -14,6 +14,8 @@ const saved = {
   OPENDESIGN_MODELS_CACHE: process.env.OPENDESIGN_MODELS_CACHE,
   OPENDESIGN_DISABLE: process.env.OPENDESIGN_DISABLE,
   DL_API_KEY: process.env.DL_API_KEY,
+  PI_ENABLE_CHEAPER_INFERENCE: process.env.PI_ENABLE_CHEAPER_INFERENCE,
+  PI_ENABLE_FREEAI: process.env.PI_ENABLE_FREEAI,
 };
 process.env.HOME = home;
 process.env.XDG_CONFIG_HOME = home;
@@ -23,6 +25,8 @@ delete process.env.OPENDESIGN_API_KEY;
 delete process.env.OPENDESIGN_MODEL;
 delete process.env.OPENDESIGN_DISABLE;
 delete process.env.DL_API_KEY;
+delete process.env.PI_ENABLE_CHEAPER_INFERENCE;
+delete process.env.PI_ENABLE_FREEAI;
 
 try {
   const { default: customProviders } = await import(new URL("../index.ts", import.meta.url));
